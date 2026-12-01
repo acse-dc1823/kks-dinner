@@ -1,3 +1,15 @@
-# Dinner pot
+# KKS Fitness
 
-Small password-protected page to split a shared pot. Everything stored here is encrypted with the group password.
+Small private site for our fitness challenge: 4 sessions a week, or €10 to the pot.
+
+- **Season 2** (`#week`, `#log`): everyone logs a session with a photo and the sport; the site keeps the weekly tally and the fines.
+- **Season 1** (`#s1`): the dinner pot that the first season's fines paid for, plus the weekly log from the spreadsheet.
+
+Everything is encrypted in the browser before it is saved, so this public repo only holds unreadable files:
+
+| What | Where | Opened by |
+|---|---|---|
+| Logins (one box per person) | `users.enc.json` on `main` | that person's name + password |
+| Season 2 log | `s2.enc.json` on `data` | the Season 2 key (inside every login box) |
+| Photos | `s2/*.bin` on `photos` | the Season 2 key |
+| Dinner pot, Season 1 log, GitHub token | `data.enc.json`, `s1log.enc.json` on `data`; `config.enc.json` on `main` | the Season 1 key (old group password, also inside every login box) |

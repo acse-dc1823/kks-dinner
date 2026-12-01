@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Dinner pot</title>
+<title>KKS Fitness</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍝</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏋️</text></svg>">
 <style>
 :root {
   --bg: #f3f0e8; --surface: #fffdf7; --ink: #1d1c19; --muted: #6e695e; --line: #e2dccd;
@@ -38,7 +38,7 @@ button, input, select { font: inherit; color: inherit; }
 #login .logo { margin-bottom: 18px; }
 #login h1 { margin: 0 0 4px; font-size: 26px; }
 #login p { margin: 0 0 20px; color: var(--muted); }
-#login input[type=password] { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+#login input:not([type=checkbox]) { width: 100%; margin-bottom: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
 #login label.check { display: flex; gap: 8px; align-items: center; margin: 12px 0 18px; color: var(--muted); font-size: 14px; }
 #login button { width: 100%; }
 #login-error { color: var(--owe); min-height: 1.4em; margin: 10px 0 0; font-size: 14px; }
@@ -50,16 +50,16 @@ main { max-width: 760px; margin: 0 auto; padding: 20px 16px 56px; }
 .logo { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-weight: 900; font-size: 15px; transform: rotate(-4deg); }
 .brand h1 { margin: 0; font-size: 24px; line-height: 1.1; }
 .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.me { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
-.me select { padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.whoami { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.whoami select { padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
 #status { font-size: 12px; padding: 4px 9px; border-radius: 99px; background: var(--line); color: var(--muted); }
 #status[data-kind=ok] { background: var(--get-bg); color: var(--get); }
 #status[data-kind=bad], #status[data-kind=warn] { background: var(--owe-bg); color: var(--owe); }
 
-#stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+#stats, .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; min-width: 0; }
 .tile span { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.tile b { display: block; font-size: clamp(20px, 6vw, 30px); font-weight: 800; line-height: 1.15; margin: 2px 0; }
+.tile b { display: block; font-size: clamp(18px, 5.4vw, 30px); font-weight: 800; line-height: 1.15; margin: 2px 0; }
 .tile small { color: var(--muted); font-size: 12px; }
 .tile.accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .tile.accent span, .tile.accent small { color: color-mix(in srgb, var(--accent-ink) 70%, transparent); }
@@ -107,7 +107,7 @@ form.add input, form.add select, #setup input { padding: 10px 12px; border-radiu
   form.add { grid-template-columns: 1fr 1fr; }
   form.add .wide { grid-column: 1 / -1; order: -1; }
   #shop-form .btn { grid-column: 1 / -1; }
-  #stats { gap: 8px; }
+  #stats, .stats { gap: 8px; }
   .tile { padding: 10px; }
 }
 
@@ -149,6 +149,112 @@ summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 
 footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 26px; }
 footer button { background: none; border: 0; color: var(--ink); text-decoration: underline; cursor: pointer; font-size: 12.5px; }
+#login .hint { margin: 14px 0 0; font-size: 12.5px; }
+.whoami .acc { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 11px; font-weight: 650; cursor: pointer; }
+
+/* tabs */
+nav.tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 8px 0 10px; margin: -6px 0 12px; background: var(--bg); }
+nav.tabs a { flex: 1; text-align: center; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 650; font-size: 14px; white-space: nowrap; }
+nav.tabs a[aria-current=page] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.view-head { margin: 4px 2px 14px; }
+.view-head h2 { margin: 0; font-size: 22px; }
+.view-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.tile b small { font-size: .5em; font-weight: 700; opacity: .7; }
+
+/* this week */
+.focus-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.focus-head > div { flex: 1; text-align: center; min-width: 0; }
+.focus-head h2 { margin: 0; font-size: 20px; }
+.focus-head .range { font: 500 15px var(--body); color: var(--muted); }
+.x.nav { font-size: 24px; line-height: 1; border: 1px solid var(--line); }
+ul.weekrows { list-style: none; margin: 0; padding: 0; }
+.wk-row { display: grid; grid-template-columns: minmax(64px, 1.1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 11px 6px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.wk-row.me { background: var(--me); border-radius: 10px; }
+.wk-row:disabled { cursor: default; }
+.wk-row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pips { display: inline-flex; gap: 4px; align-items: center; }
+.pips i { width: 13px; height: 13px; border-radius: 99px; border: 2px solid color-mix(in srgb, var(--muted) 45%, transparent); }
+.pips i.on { background: var(--get); border-color: var(--get); }
+.pips em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--get); }
+.icons { font-size: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.st { text-align: right; font-size: 13px; white-space: nowrap; }
+.togo { color: var(--muted); }
+.foot { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+
+/* weeks grid */
+.weeks-wrap { overflow-x: auto; margin: 0 -16px; padding: 0 16px 6px; }
+table.weeks { border-collapse: separate; border-spacing: 3px; }
+.weeks th { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; padding: 0 0 3px; line-height: 1.15; }
+.weeks th small { display: block; font-weight: 500; font-size: 9.5px; }
+.weeks th.cur { color: var(--ink); }
+.weeks .name { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: -16px 0 0 var(--surface); text-align: left; padding: 0 8px 0 0; font-size: 13px; font-weight: 600; color: var(--ink); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weeks thead .name { color: var(--muted); font-size: 11px; font-weight: 600; }
+.weeks tr.me .name { text-decoration: underline 3px var(--accent); text-underline-offset: 3px; }
+.c { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 0; padding: 0; font: 700 13px/1 var(--body); font-variant-numeric: tabular-nums; background: var(--line); color: var(--ink); cursor: pointer; }
+.c.ok { background: var(--get-bg); color: var(--get); }
+.c.miss { background: var(--owe-bg); color: var(--owe); }
+.c.now { background: var(--surface); }
+.c.cur { box-shadow: inset 0 0 0 2px var(--ink); }
+.c.fut { background: transparent; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .c { width: 14px; height: 14px; border-radius: 4px; display: inline-block; cursor: default; }
+
+/* log a session */
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); }
+.picker { position: relative; display: grid; place-items: center; min-height: 150px; border: 2px dashed var(--line); border-radius: 16px; background: var(--bg); cursor: pointer; overflow: hidden; text-align: center; color: var(--muted); margin-bottom: 16px; }
+.picker .ph b { display: block; font-size: 30px; font-weight: 400; }
+.picker.has { border-style: solid; }
+.picker.has .ph { display: none; }
+.picker img { display: block; width: 100%; max-height: 340px; object-fit: cover; }
+.picker.off { cursor: not-allowed; opacity: .55; }
+.picker:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.field-label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 16px; }
+.chip span { display: block; padding: 8px 4px 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); text-align: center; font-size: 12.5px; font-weight: 600; cursor: pointer; line-height: 1.2; }
+.chip span b { display: block; font-size: 21px; font-weight: 400; margin-bottom: 2px; }
+.chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip input:focus-visible + span { outline: 2px solid var(--ink); }
+.chip input:disabled + span { opacity: .55; cursor: not-allowed; }
+.row2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.row2 label { min-width: 0; }
+#log-form input[type=date], #log-form input[name=note], #account form input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); min-width: 0; font-size: 16px; }
+#log-form input[type=date] { min-height: 44px; }
+#log-hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 14px; min-height: 1.2em; }
+#log-btn { width: 100%; padding: 13px 16px; }
+#log-msg { margin: 10px 0 0; font-size: 14px; min-height: 1.3em; color: var(--muted); }
+#log-msg[data-kind=ok] { color: var(--get); font-weight: 650; }
+#log-msg[data-kind=bad] { color: var(--owe); }
+.closed { background: var(--owe-bg); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 0 0 14px; }
+
+/* session lists */
+.ses li > div { flex: 1; min-width: 0; }
+.thumb { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; display: block; background: var(--line); flex: none; }
+.thumb.icon { display: grid; place-items: center; font-size: 24px; }
+img.thumb:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .45; } }
+.thumb-btn { padding: 0; border: 0; background: none; cursor: zoom-in; flex: none; border-radius: 10px; }
+
+/* dialogs */
+dialog { border: 0; padding: 0; border-radius: 20px; width: min(520px, calc(100% - 24px)); max-height: 86dvh; background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
+dialog::backdrop { background: rgb(20 18 12 / .55); }
+.dlg { padding: 18px 16px 20px; }
+.dlg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.dlg-head h2 { margin: 0; font-size: 20px; }
+.dlg h3:first-of-type { margin-top: 16px; }
+#viewer { width: min(920px, calc(100% - 16px)); background: #000; color: #fff; }
+#viewer img { display: block; width: 100%; max-height: 78dvh; min-height: 200px; object-fit: contain; background: #111; }
+#viewer-cap { padding: 10px 14px 12px; font-size: 14px; }
+#viewer .x { position: absolute; top: 8px; right: 8px; color: #fff; background: rgb(0 0 0 / .55); z-index: 1; }
+#account form .btn { width: 100%; }
+#pw-msg { margin: 8px 0 0; min-height: 1.2em; }
+.newpw { margin-top: 4px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.newpw code, #acc-login { background: var(--me); padding: 2px 6px; border-radius: 6px; font-size: 13px; user-select: all; }
+#admin-list li .btn { flex: none; }
+@media (max-width: 420px) {
+  .wk-row { grid-template-columns: minmax(58px, 1fr) auto minmax(0, .8fr) auto; gap: 8px; }
+  .chip span { font-size: 11.5px; }
+}
 </style>
 </head>
 <body>
@@ -156,12 +262,14 @@ footer button { background: none; border: 0; color: var(--ink); text-decoration:
 <div id="gate" hidden>
   <form id="login" autocomplete="on">
     <div class="logo">KKS</div>
-    <h1>Dinner pot</h1>
-    <p>Enter the group password.</p>
+    <h1>KKS Fitness</h1>
+    <p>Log in with your name and your own password.</p>
+    <input id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Name">
     <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
     <label class="check"><input id="remember" type="checkbox" checked> Remember on this device</label>
     <button class="btn" type="submit">Unlock</button>
     <p id="login-error" role="alert"></p>
+    <p class="hint">Only have the old group password? Leave the name empty: it opens Season 1.</p>
   </form>
 </div>
 
@@ -169,68 +277,183 @@ footer button { background: none; border: 0; color: var(--ink); text-decoration:
   <header class="top">
     <div class="brand">
       <span class="logo">KKS</span>
-      <div><h1>Dinner pot</h1><p>Fitness challenge fines → one homemade dinner</p></div>
+      <div><h1>KKS Fitness</h1><p>4 sessions a week, or €10 to the pot</p></div>
     </div>
-    <div class="me"><label>I'm <select id="me" aria-label="Who are you"></select></label><span id="status"></span></div>
+    <div class="whoami">
+      <label id="me-pick">I'm <select id="me" aria-label="Who are you"></select></label>
+      <button id="account-btn" class="acc" data-act="account" hidden></button>
+      <span id="status"></span>
+    </div>
   </header>
 
-  <div id="stats"></div>
+  <nav id="tabs" class="tabs" hidden>
+    <a href="#week">This week</a><a href="#log">+ Log</a><a href="#s1">Season 1</a>
+  </nav>
+
+  <div id="group-note" class="banner" hidden>
+    <span>You're in with the group password, so only Season 1 opens. For Season 2, log in with your name and your own password.</span>
+    <button class="btn small" data-act="logout">Log out</button>
+  </div>
 
   <div id="readonly" class="banner" hidden>
     <span>View only: editing is not switched on yet.</span>
     <button class="btn small" data-act="setup-open">Set up editing</button>
   </div>
   <form id="setup" hidden>
-    <p>Paste the GitHub token that can write to this repo. It is stored encrypted with the group password, so every friend can edit after this.</p>
+    <p>Paste the GitHub token that can write to this repo. It is stored encrypted, so every friend can edit after this.</p>
     <div class="line"><input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required><button class="btn" type="submit">Save</button></div>
     <div id="setup-msg"></div>
   </form>
 
-  <section class="card">
-    <h2><span class="n">1</span>The pot</h2>
-    <p class="lead">Everyone's fine, and what they still owe after cash already given, food bought and payments settled.</p>
-    <div id="pot"></div>
-  </section>
+  <div id="view-week" class="view" hidden>
+    <div id="s2-stats" class="stats"></div>
+    <section class="card">
+      <div id="focus-head" class="focus-head"></div>
+      <ul id="focus-list" class="weekrows"></ul>
+      <p id="focus-foot" class="foot"></p>
+    </section>
+    <section class="card">
+      <h2>All weeks</h2>
+      <p class="lead">Sessions per person and week. Tap a square to see that week.</p>
+      <div id="s2-grid"></div>
+    </section>
+    <section class="card">
+      <h2>Fines</h2>
+      <p class="lead">Each closed week under 4 sessions adds €10. The current week only counts once Sunday is over.</p>
+      <div id="s2-fines"></div>
+    </section>
+  </div>
 
-  <section class="card">
-    <h2><span class="n">2</span>Shopping</h2>
-    <p class="lead">Bought something for the dinner with your own money? Add it here.</p>
-    <form id="shop-form" class="add">
-      <select name="by" id="shop-by" aria-label="Who paid"></select>
-      <input class="wide" name="what" placeholder="What (e.g. 3 kg of meat)" maxlength="80" aria-label="What">
-      <input name="amount" inputmode="decimal" placeholder="€" aria-label="Amount in euros">
-      <button class="btn" type="submit">Add</button>
-    </form>
-    <ul id="shop-list" class="list"></ul>
-    <div id="shop-total"></div>
-    <div class="done-row"><span id="done-hint"></span><button id="done-btn" class="btn ghost small" data-act="done-toggle"></button></div>
-  </section>
-
-  <section class="card">
-    <h2><span class="n">3</span>Settle up</h2>
-    <p class="lead" id="settle-lead"></p>
-    <ul id="transfers" class="list"></ul>
-    <div id="settle-notes"></div>
-
-    <h3>Balances</h3>
-    <ul id="balances" class="list"></ul>
-
-    <h3>Payments done</h3>
-    <ul id="payments" class="list"></ul>
-    <details>
-      <summary>Record another payment</summary>
-      <form id="pay-form" class="add">
-        <select name="from" id="pay-from" aria-label="From"></select>
-        <select name="to" id="pay-to" aria-label="To"></select>
-        <input name="amount" inputmode="decimal" placeholder="€" aria-label="Amount in euros">
-        <button class="btn" type="submit">Record</button>
+  <div id="view-log" class="view" hidden>
+    <section class="card">
+      <h2>Log a session</h2>
+      <p class="lead">A photo of what you did, the sport and the day. It counts towards that day's week.</p>
+      <p id="log-closed" class="closed" hidden></p>
+      <form id="log-form">
+        <label id="picker" class="picker">
+          <input class="vh" type="file" name="photo" accept="image/*">
+          <span class="ph"><b>📷</b>Add a photo</span>
+          <img id="preview" alt="" hidden>
+        </label>
+        <span class="field-label">Sport</span>
+        <div class="chips" role="radiogroup" aria-label="Sport">
+          <label class="chip"><input class="vh" type="radio" name="sport" value="1"><span><b>🏃</b>Running</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="2"><span><b>🚴</b>Cycling</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="3"><span><b>🏊</b>Swimming</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="4"><span><b>🏋️</b>Gym</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="5"><span><b>⚽</b>Football</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="6"><span><b>🎾</b>Tennis/padel</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="7"><span><b>⛳</b>Golf</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="8"><span><b>🧘</b>Mobility/yoga</span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="9"><span><b>🏅</b>Other sport</span></label>
+        </div>
+        <div class="row2">
+          <label><span class="field-label">Day</span><input type="date" name="date" required></label>
+          <label><span class="field-label">Note (optional)</span><input name="note" maxlength="80" placeholder="e.g. 10 km, legs" autocomplete="off"></label>
+        </div>
+        <p id="log-hint"></p>
+        <button id="log-btn" class="btn" type="submit">Log session</button>
+        <p id="log-msg" role="status"></p>
       </form>
-    </details>
-  </section>
+    </section>
+    <section class="card" id="mine-card" hidden>
+      <h2 id="mine-title">Your week</h2>
+      <ul id="mine" class="list ses"></ul>
+    </section>
+    <section class="card">
+      <h2>Latest from everyone</h2>
+      <ul id="feed" class="list ses"></ul>
+    </section>
+  </div>
 
-  <footer>Data is encrypted with the group password before it is saved. <button data-act="logout">Log out</button></footer>
+  <div id="view-s1" class="view" hidden>
+    <div class="view-head"><h2>Season 1 · the dinner pot</h2><p>Sep 2025 – Mar 2026. The fines paid for one homemade dinner.</p></div>
+    <div id="stats"></div>
+
+    <section class="card">
+      <h2><span class="n">1</span>The pot</h2>
+      <p class="lead">Everyone's fine, and what they still owe after cash already given, food bought and payments settled.</p>
+      <div id="pot"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">2</span>Shopping</h2>
+      <p class="lead">Bought something for the dinner with your own money? Add it here.</p>
+      <form id="shop-form" class="add">
+        <select name="by" id="shop-by" aria-label="Who paid"></select>
+        <input class="wide" name="what" placeholder="What (e.g. 3 kg of meat)" maxlength="80" aria-label="What">
+        <input name="amount" inputmode="decimal" placeholder="€" aria-label="Amount in euros">
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <ul id="shop-list" class="list"></ul>
+      <div id="shop-total"></div>
+      <div class="done-row"><span id="done-hint"></span><button id="done-btn" class="btn ghost small" data-act="done-toggle"></button></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">3</span>Settle up</h2>
+      <p class="lead" id="settle-lead"></p>
+      <ul id="transfers" class="list"></ul>
+      <div id="settle-notes"></div>
+
+      <h3>Balances</h3>
+      <ul id="balances" class="list"></ul>
+
+      <h3>Payments done</h3>
+      <ul id="payments" class="list"></ul>
+      <details>
+        <summary>Record another payment</summary>
+        <form id="pay-form" class="add">
+          <select name="from" id="pay-from" aria-label="From"></select>
+          <select name="to" id="pay-to" aria-label="To"></select>
+          <input name="amount" inputmode="decimal" placeholder="€" aria-label="Amount in euros">
+          <button class="btn" type="submit">Record</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="card" id="s1-log" hidden>
+      <h2>Season 1 log</h2>
+      <p class="lead" id="s1-lead"></p>
+      <div id="s1-grid"></div>
+      <h3>Fines</h3>
+      <div id="s1-fines"></div>
+    </section>
+  </div>
+
+  <footer>Everything is encrypted in your browser before it is saved, photos included. <button data-act="logout">Log out</button></footer>
 </main>
 
-<script type="module" src="app.js?v=5"></script>
+<dialog id="sheet"><div class="dlg">
+  <div class="dlg-head"><div><h2 id="sheet-title"></h2><div class="sub" id="sheet-sub"></div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <ul id="sheet-list" class="list ses"></ul>
+</div></dialog>
+
+<dialog id="viewer">
+  <button class="x" data-act="close" aria-label="Close">×</button>
+  <img id="viewer-img" alt="">
+  <div id="viewer-cap"></div>
+</dialog>
+
+<dialog id="account"><div class="dlg">
+  <div class="dlg-head"><h2>Account</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <p class="sub">Logged in as <b id="acc-name"></b>. Your login name is <code id="acc-login"></code>.</p>
+  <form id="pw-form">
+    <h3>Change password</h3>
+    <input type="password" name="pw1" autocomplete="new-password" placeholder="New password (8+ characters)">
+    <input type="password" name="pw2" autocomplete="new-password" placeholder="Repeat it">
+    <button class="btn" type="submit">Save password</button>
+    <p id="pw-msg" class="sub"></p>
+  </form>
+  <div id="admin" hidden>
+    <h3>Friends' logins</h3>
+    <p class="sub">“New password” replaces theirs. Send it to them privately.</p>
+    <ul id="admin-list" class="list"></ul>
+    <p><button class="btn ghost small" data-act="setup-open">Replace the GitHub token</button></p>
+  </div>
+  <p><button class="btn ghost" data-act="logout">Log out</button></p>
+</div></dialog>
+
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>
