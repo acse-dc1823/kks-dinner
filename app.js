@@ -47,6 +47,7 @@ const st = {
   sheet: null, // open week detail: { season, id, week }
   scrolled: {}, // week grids already scrolled to the current week
   newPw: {}, // passwords just reset by the admin, shown once
+  feedLimit: 20, // posts shown in "Latest from everyone"
 };
 
 // ---------- login ----------
@@ -427,10 +428,30 @@ function logRange(s, today) {
 const nameOf = (id) => st.s2?.people.find((p) => p.id === id)?.name || '?';
 const isAdmin = () => Boolean(st.s2?.people.find((p) => p.id === st.user?.id)?.admin);
 
+// Only the person who logged a session, or the admin, can delete it.
+const canDelete = (x) => Boolean(st.user) && (x.by === st.user.id || isAdmin());
+const lateDays = (x) => K.dayNum(K.localDate(new Date(x.at))) - K.dayNum(x.date);
+
+// A post in the "Latest from everyone" feed: who, what, when, the photo large.
+function feedPost(x) {
+  const sp = K.sport(x.sport);
+  const late = lateDays(x);
+  const sure = st.confirm === x.id;
+  return `<article class="post ${x.by === st.me ? 'me' : ''}">
+    <header>
+      <div class="post-who"><b>${esc(nameOf(x.by))}</b> <span>${sp.icon} ${sp.name}</span>
+        <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · added ${late} days later` : ''}</div></div>
+      ${canDelete(x) ? `<button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? 'Delete?' : 'Delete'}</button>` : ''}
+    </header>
+    ${x.photo ? `<button class="post-img" data-act="view" data-id="${x.id}" aria-label="Open photo">${P.img(P.photoPath(x.id), 'big')}</button>` : ''}
+    ${x.note ? `<p class="note">${esc(x.note)}</p>` : ''}
+  </article>`;
+}
+
 function sessionItem(x, { who = true } = {}) {
   const sp = K.sport(x.sport);
-  const late = K.dayNum(K.localDate(new Date(x.at))) - K.dayNum(x.date);
-  const mine = x.by === st.user.id || isAdmin();
+  const late = lateDays(x);
+  const mine = canDelete(x);
   const pic = x.photo
     ? `<button class="thumb-btn" data-act="view" data-id="${x.id}" aria-label="Open photo">${P.img(P.photoPath(x.id, true))}</button>`
     : `<span class="thumb icon">${sp.icon}</span>`;
@@ -484,10 +505,11 @@ function renderLogView() {
       ? mine.map((x) => sessionItem(x, { who: false })).join('')
       : `<li class="empty">Nothing logged this week yet.</li>`;
   }
-  const latest = [...s.sessions].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
+  const latest = [...s.sessions].sort((a, b) => b.at.localeCompare(a.at));
   $('#feed').innerHTML = latest.length
-    ? latest.map((x) => sessionItem(x)).join('')
-    : `<li class="empty">No sessions yet. The first photo goes here.</li>`;
+    ? latest.slice(0, st.feedLimit).map(feedPost).join('')
+    : `<p class="feed-empty">No sessions yet. The first photo goes here.</p>`;
+  $('#feed-more').hidden = latest.length <= st.feedLimit;
 }
 
 function logMsg(text, kind = '') {
@@ -905,6 +927,7 @@ document.addEventListener('click', async (ev) => {
     }
     return;
   }
+  if (act === 'feed-more') return ((st.feedLimit += 20), render());
   if (act === 'pot-edit') return ((st.editingPot = true), render());
   if (act === 'pot-cancel') return ((st.editingPot = false), render());
   if (act === 'setup-open') {
@@ -960,8 +983,10 @@ document.addEventListener('click', async (ev) => {
   }
   if (act === 'ses-del') {
     const id = b.dataset.id;
+    const x = st.s2?.sessions.find((s) => s.id === id);
+    if (!x || !canDelete(x)) return;
     if (!askConfirm(id)) return;
-    return saveS2((d) => (d.sessions = d.sessions.filter((x) => x.id !== id)), 'Deleted');
+    return saveS2((d) => (d.sessions = d.sessions.filter((s) => s.id !== id || !canDelete(s))), 'Deleted');
   }
   if (act === 'reset') {
     const id = b.dataset.id;

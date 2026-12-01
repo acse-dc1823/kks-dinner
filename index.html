@@ -235,6 +235,24 @@ img.thumb:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite 
 @keyframes pulse { to { opacity: .45; } }
 .thumb-btn { padding: 0; border: 0; background: none; cursor: zoom-in; flex: none; border-radius: 10px; }
 
+/* feed */
+.feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
+.post { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.post.me { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.post header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 9px 12px 8px; }
+.post-who { min-width: 0; font-size: 14.5px; }
+.post-who span { color: var(--muted); }
+.post-who .sub { font-size: 12.5px; }
+.post-img { display: block; width: 100%; padding: 0; border: 0; background: var(--line); cursor: zoom-in; }
+.post-img img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+img.big:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite alternate; }
+.post .note { margin: 0; padding: 8px 12px 10px; font-size: 14px; overflow-wrap: anywhere; }
+.del { flex: none; border: 0; background: none; color: var(--muted); font-size: 12.5px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+.del.sure { background: var(--owe-bg); color: var(--owe); font-weight: 650; }
+.del:disabled { opacity: .45; cursor: not-allowed; }
+.feed-empty { color: var(--muted); text-align: center; padding: 18px 0; margin: 0; grid-column: 1 / -1; }
+.feed-more { width: 100%; margin-top: 12px; }
+
 /* dialogs */
 dialog { border: 0; padding: 0; border-radius: 20px; width: min(520px, calc(100% - 24px)); max-height: 86dvh; background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
 dialog::backdrop { background: rgb(20 18 12 / .55); }
@@ -362,7 +380,8 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
     </section>
     <section class="card">
       <h2>Latest from everyone</h2>
-      <ul id="feed" class="list ses"></ul>
+      <div id="feed" class="feed"></div>
+      <button id="feed-more" class="btn ghost feed-more" data-act="feed-more" hidden>Show more</button>
     </section>
   </div>
 
