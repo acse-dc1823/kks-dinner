@@ -149,23 +149,45 @@ async function start() {
   $('#gate').hidden = true;
   $('#app').hidden = false;
   render(); // again, now that the page is visible (grids need their width)
-  const every = st.token ? 60_000 : 300_000; // unauthenticated reads are rate-limited
-  setInterval(() => document.visibilityState === 'visible' && refresh(), every);
+  // Unauthenticated reads are rate-limited, so poll less often without a token.
+  const tick = () =>
+    setTimeout(async () => {
+      if (document.visibilityState === 'visible') await refresh();
+      tick();
+    }, st.token ? 60_000 : 300_000);
+  tick();
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh());
+}
+
+function loadAll() {
+  const jobs = [S.loadData(st.key, st.token).then(({ data }) => (st.data = data))];
+  if (st.mode === 'user') jobs.push(S.loadJSON(st.gk, st.token, S.CONF.s2Path).then(({ data }) => (st.s2 = data)));
+  if (!st.s1)
+    jobs.push(
+      S.loadJSON(st.key, st.token, S.CONF.s1LogPath)
+        .then(({ data }) => (st.s1 = K.fromSheet(data)))
+        .catch(() => {}),
+    );
+  return Promise.all(jobs);
+}
+
+// The token expired or was revoked: GitHub then refuses even reads made with
+// it, so carry on read-only without it until someone pastes a new one.
+function dropToken() {
+  st.token = null;
+  st.expired = true;
 }
 
 async function refresh() {
   if (st.busy) return;
   try {
-    const jobs = [S.loadData(st.key, st.token).then(({ data }) => (st.data = data))];
-    if (st.mode === 'user') jobs.push(S.loadJSON(st.gk, st.token, S.CONF.s2Path).then(({ data }) => (st.s2 = data)));
-    if (!st.s1)
-      jobs.push(
-        S.loadJSON(st.key, st.token, S.CONF.s1LogPath)
-          .then(({ data }) => (st.s1 = K.fromSheet(data)))
-          .catch(() => {}),
-      );
-    await Promise.all(jobs);
+    try {
+      await loadAll();
+    } catch (e) {
+      if (e.status !== 401 || !st.token) throw e;
+      dropToken();
+      await loadAll();
+    }
     setStatus(st.token ? 'Synced' : 'Read-only', st.token ? 'ok' : 'warn');
   } catch (e) {
     setStatus(e.status === 403 ? 'Rate-limited, retrying' : 'Offline', 'bad');
@@ -193,6 +215,7 @@ async function persist(run, okText = 'Saved') {
   } catch (e) {
     const auth = e.status === 401 || e.status === 403;
     setStatus(auth ? 'Token expired, set it up again' : 'Save failed, try again', 'bad');
+    if (e.status === 401) dropToken();
     if (auth) st.showSetup = true;
     return false;
   } finally {
@@ -260,6 +283,9 @@ function renderChrome() {
     else tab.removeAttribute('aria-current');
   }
   $('#readonly').hidden = Boolean(st.token) || st.showSetup;
+  $('#readonly-text').textContent = st.expired
+    ? 'The GitHub access token expired, so nothing can be saved. Paste a new one to switch editing back on.'
+    : 'View only: editing is not switched on yet.';
   $('#setup').hidden = !st.showSetup;
 }
 
@@ -438,7 +464,10 @@ function renderLogView() {
   closed.hidden = open;
   closed.textContent = !t.started
     ? `Logging opens on ${dayLong(s.start)}, the first day of Season 2.`
-    : !range ? 'Season 2 is over.' : 'Editing is off, so nothing can be logged right now.';
+    : !range ? 'Season 2 is over.'
+      : st.expired
+        ? 'The GitHub access token expired, so nothing can be logged until David pastes a new one. Sessions from the last 7 days can still be logged once it is back.'
+        : 'Editing is off, so nothing can be logged right now.';
   if (range) {
     f.date.min = range.min;
     f.date.max = range.max;
@@ -585,7 +614,7 @@ function renderAccount() {
   const admin = isAdmin();
   $('#admin').hidden = !admin;
   if (!admin) return;
-  $('#admin-list').innerHTML = st.s2.people
+  $('#admin-list').innerHTML = (st.s2?.people || [])
     .filter((p) => p.id !== st.user.id)
     .map((p) => {
       const pw = st.newPw[p.id];
@@ -977,6 +1006,7 @@ $('#setup').addEventListener('submit', async (ev) => {
     const box = await S.seal(st.key, { token: tok });
     await S.writeFile(tok, S.CONF.configPath, S.CONF.configBranch, box, sha, 'config'); // can write
     st.token = tok;
+    st.expired = false;
     st.showSetup = false;
     ev.target.token.value = '';
     msg.textContent = '';
