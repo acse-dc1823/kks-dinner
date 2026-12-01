@@ -496,6 +496,8 @@ function logMsg(text, kind = '') {
   el.dataset.kind = kind;
 }
 
+const PICKER_EMPTY = $('#picker .ph').innerHTML;
+
 function clearPicker() {
   const f = $('#log-form');
   f.photo.value = '';
@@ -504,6 +506,7 @@ function clearPicker() {
   pv.removeAttribute('src');
   pv.hidden = true;
   $('#picker').classList.remove('has');
+  $('#picker .ph').innerHTML = PICKER_EMPTY;
 }
 
 $('#log-form').photo.addEventListener('change', (ev) => {
@@ -511,6 +514,14 @@ $('#log-form').photo.addEventListener('change', (ev) => {
   const pv = $('#preview');
   if (pv.src) URL.revokeObjectURL(pv.src);
   if (!file) return clearPicker();
+  // Browsers that can't show a HEIC still upload it (it gets converted), so
+  // show the file name instead of a broken preview.
+  pv.onerror = () => {
+    pv.hidden = true;
+    $('#picker').classList.remove('has');
+    $('#picker .ph').innerHTML = `<b>✓</b>${esc(file.name)}<br><small>No preview in this browser, but it uploads fine</small>`;
+  };
+  $('#picker .ph').innerHTML = PICKER_EMPTY;
   pv.src = URL.createObjectURL(file);
   pv.hidden = false;
   $('#picker').classList.add('has');
@@ -537,7 +548,7 @@ $('#log-form').addEventListener('submit', async (ev) => {
   let ok = false;
   btn.textContent = 'Uploading…';
   const done = await persist(async () => {
-    logMsg('Shrinking the photo…');
+    logMsg('Preparing the photo…');
     const pic = await P.prepare(file);
     logMsg('Encrypting and uploading…');
     const id = S.uid();

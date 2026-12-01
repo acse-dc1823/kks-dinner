@@ -25,25 +25,47 @@ function encode(img, w, h, sx, sy, sw, sh, quality) {
   );
 }
 
-export async function prepare(file) {
+// iPhone photos (HEIC/HEIF) start with "ftyp" + one of these brands at byte 4.
+export async function isHeic(file) {
+  if (/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name || '')) return true;
+  const head = new TextDecoder().decode(new Uint8Array(await file.slice(4, 12).arrayBuffer()));
+  return /^ftyp(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(head);
+}
+
+// Returns something canvas can draw. Safari (so every iPhone) opens HEIC by
+// itself, and the iPhone photo picker hands over a JPEG anyway; Chrome, Firefox
+// and Edge cannot, so for a HEIC there the converter (3 MB) is loaded, only then.
+async function open(file) {
   const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.src = url;
   try {
-    const img = new Image();
-    img.src = url;
-    try {
-      await img.decode();
-    } catch {
-      throw new Error("This photo can't be read in this browser. Try a JPEG, PNG or a screenshot.");
-    }
-    const W = img.naturalWidth;
-    const H = img.naturalHeight;
+    await img.decode();
+    return { src: img, w: img.naturalWidth, h: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
+  } catch {
+    URL.revokeObjectURL(url);
+  }
+  if (!(await isHeic(file))) throw new Error("This photo can't be read in this browser. Try a JPEG, PNG or a screenshot.");
+  try {
+    const { heicTo } = await import('./vendor/heic-to-1.6.7.js');
+    const bmp = await heicTo({ blob: file, type: 'bitmap' });
+    return { src: bmp, w: bmp.width, h: bmp.height, done: () => bmp.close() };
+  } catch {
+    throw new Error("This HEIC photo couldn't be converted here. Try it from your phone, or as a JPEG.");
+  }
+}
+
+export async function prepare(file) {
+  const pic = await open(file);
+  try {
+    const { src, w: W, h: H } = pic;
     const k = Math.min(1, FULL / Math.max(W, H));
-    const full = await encode(img, Math.round(W * k), Math.round(H * k), 0, 0, W, H, 0.8);
+    const full = await encode(src, Math.round(W * k), Math.round(H * k), 0, 0, W, H, 0.8);
     const side = Math.min(W, H);
-    const thumb = await encode(img, THUMB, THUMB, (W - side) / 2, (H - side) / 2, side, side, 0.72);
+    const thumb = await encode(src, THUMB, THUMB, (W - side) / 2, (H - side) / 2, side, side, 0.72);
     return { full, thumb };
   } finally {
-    URL.revokeObjectURL(url);
+    pic.done();
   }
 }
 

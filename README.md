@@ -13,3 +13,5 @@ Everything is encrypted in the browser before it is saved, so this public repo o
 | Season 2 log | `s2.enc.json` on `data` | the Season 2 key (inside every login box) |
 | Photos | `s2/*.bin` on `photos` | the Season 2 key |
 | Dinner pot, Season 1 log, GitHub token | `data.enc.json`, `s1log.enc.json` on `data`; `config.enc.json` on `main` | the Season 1 key (old group password, also inside every login box) |
+
+`vendor/heic-to-1.6.7.js` is the unmodified [heic-to](https://www.npmjs.com/package/heic-to) 1.6.7 build (LGPL-3.0, licence next to it). It only loads when someone picks an iPhone HEIC photo in a browser that can't open HEIC itself (Chrome, Firefox, Edge); Safari and the iPhone picker don't need it.
