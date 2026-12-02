@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -152,6 +152,9 @@ footer button { background: none; border: 0; color: var(--ink); text-decoration:
 #login .hint { margin: 14px 0 0; font-size: 12.5px; }
 .whoami .acc { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 11px; font-weight: 650; cursor: pointer; }
 
+#login { position: relative; }
+#login .lang { position: absolute; top: 16px; right: 16px; width: auto; }
+.lang { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 5px 9px; font-size: 12px; font-weight: 700; letter-spacing: .04em; cursor: pointer; color: var(--ink); }
 /* tabs */
 nav.tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 8px 0 10px; margin: -6px 0 12px; background: var(--bg); }
 nav.tabs a { flex: 1; text-align: center; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 650; font-size: 14px; white-space: nowrap; }
@@ -211,8 +214,8 @@ table.weeks { border-collapse: separate; border-spacing: 3px; }
 .picker:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .field-label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 16px; }
-.chip span { display: block; padding: 8px 4px 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); text-align: center; font-size: 12.5px; font-weight: 600; cursor: pointer; line-height: 1.2; }
-.chip span b { display: block; font-size: 21px; font-weight: 400; margin-bottom: 2px; }
+.chip > span { display: block; padding: 8px 4px 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); text-align: center; font-size: 12.5px; font-weight: 600; cursor: pointer; line-height: 1.2; }
+.chip > span b { display: block; font-size: 21px; font-weight: 400; margin-bottom: 2px; }
 .chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .chip input:focus-visible + span { outline: 2px solid var(--ink); }
 .chip input:disabled + span { opacity: .55; cursor: not-allowed; }
@@ -271,7 +274,7 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
 #admin-list li .btn { flex: none; }
 @media (max-width: 420px) {
   .wk-row { grid-template-columns: minmax(58px, 1fr) auto minmax(0, .8fr) auto; gap: 8px; }
-  .chip span { font-size: 11.5px; }
+  .chip > span { font-size: 11.5px; }
 }
 </style>
 </head>
@@ -279,15 +282,16 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
 
 <div id="gate" hidden>
   <form id="login" autocomplete="on">
+    <button type="button" class="lang" data-act="lang" data-i18n="lang.other" data-i18n-aria="lang.aria">EN</button>
     <div class="logo">KKS</div>
     <h1>KKS Fitness</h1>
-    <p>Log in with your name and your own password.</p>
-    <input id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Name">
-    <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
-    <label class="check"><input id="remember" type="checkbox" checked> Remember on this device</label>
-    <button class="btn" type="submit">Unlock</button>
+    <p data-i18n="login.lead"></p>
+    <input id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-i18n-ph="login.name">
+    <input id="pw" type="password" autocomplete="current-password" data-i18n-ph="login.password" required>
+    <label class="check"><input id="remember" type="checkbox" checked> <span data-i18n="login.remember"></span></label>
+    <button class="btn" type="submit" data-i18n="login.unlock"></button>
     <p id="login-error" role="alert"></p>
-    <p class="hint">Only have the old group password? Leave the name empty: it opens Season 1.</p>
+    <p class="hint" data-i18n="login.hint"></p>
   </form>
 </div>
 
@@ -295,31 +299,32 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <header class="top">
     <div class="brand">
       <span class="logo">KKS</span>
-      <div><h1>KKS Fitness</h1><p>4 sessions a week, or €10 to the pot</p></div>
+      <div><h1>KKS Fitness</h1><p data-i18n="brand.sub"></p></div>
     </div>
     <div class="whoami">
-      <label id="me-pick">I'm <select id="me" aria-label="Who are you"></select></label>
+      <label id="me-pick"><span data-i18n="me.label"></span> <select id="me" data-i18n-aria="me.aria"></select></label>
       <button id="account-btn" class="acc" data-act="account" hidden></button>
+      <button class="lang" data-act="lang" data-i18n="lang.other" data-i18n-aria="lang.aria">EN</button>
       <span id="status"></span>
     </div>
   </header>
 
   <nav id="tabs" class="tabs" hidden>
-    <a href="#week">This week</a><a href="#log">+ Log</a><a href="#s1">Season 1</a>
+    <a href="#week" data-i18n="tab.week"></a><a href="#log" data-i18n="tab.log"></a><a href="#s1" data-i18n="tab.s1"></a>
   </nav>
 
   <div id="group-note" class="banner" hidden>
-    <span>You're in with the group password, so only Season 1 opens. For Season 2, log in with your name and your own password.</span>
-    <button class="btn small" data-act="logout">Log out</button>
+    <span data-i18n="group.note"></span>
+    <button class="btn small" data-act="logout" data-i18n="logout"></button>
   </div>
 
   <div id="readonly" class="banner" hidden>
-    <span id="readonly-text">View only: editing is not switched on yet.</span>
-    <button class="btn small" data-act="setup-open">Set up editing</button>
+    <span id="readonly-text"></span>
+    <button class="btn small" data-act="setup-open" data-i18n="setup.open"></button>
   </div>
   <form id="setup" hidden>
-    <p>Paste the GitHub token that can write to this repo. It is stored encrypted, so every friend can edit after this.</p>
-    <div class="line"><input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required><button class="btn" type="submit">Save</button></div>
+    <p data-i18n="setup.lead"></p>
+    <div class="line"><input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required><button class="btn" type="submit" data-i18n="setup.save"></button></div>
     <div id="setup-msg"></div>
   </form>
 
@@ -331,78 +336,78 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
       <p id="focus-foot" class="foot"></p>
     </section>
     <section class="card">
-      <h2>All weeks</h2>
-      <p class="lead">Sessions per person and week. Tap a square to see that week.</p>
+      <h2 data-i18n="weeks.title"></h2>
+      <p class="lead" data-i18n="weeks.lead"></p>
       <div id="s2-grid"></div>
     </section>
     <section class="card">
-      <h2>Fines</h2>
-      <p class="lead">Each closed week under 4 sessions adds €10. The current week only counts once Sunday is over.</p>
+      <h2 data-i18n="fines.title"></h2>
+      <p class="lead" data-i18n="fines.lead"></p>
       <div id="s2-fines"></div>
     </section>
   </div>
 
   <div id="view-log" class="view" hidden>
     <section class="card">
-      <h2>Log a session</h2>
-      <p class="lead">A photo of what you did, the sport and the day. It counts towards that day's week.</p>
+      <h2 data-i18n="log.title"></h2>
+      <p class="lead" data-i18n="log.lead"></p>
       <p id="log-closed" class="closed" hidden></p>
       <form id="log-form">
         <label id="picker" class="picker">
           <input class="vh" type="file" name="photo" accept="image/*">
-          <span class="ph"><b>📷</b>Add a photo</span>
+          <span class="ph"></span>
           <img id="preview" alt="" hidden>
         </label>
-        <span class="field-label">Sport</span>
-        <div class="chips" role="radiogroup" aria-label="Sport">
-          <label class="chip"><input class="vh" type="radio" name="sport" value="1"><span><b>🏃</b>Running</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="2"><span><b>🚴</b>Cycling</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="3"><span><b>🏊</b>Swimming</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="4"><span><b>🏋️</b>Gym</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="5"><span><b>⚽</b>Football</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="6"><span><b>🎾</b>Tennis/padel</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="10"><span><b>🧗</b>Climbing</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="8"><span><b>🧘</b>Mobility/yoga</span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="9"><span><b>🏅</b>Other sport</span></label>
+        <span class="field-label" data-i18n="log.sport"></span>
+        <div class="chips" role="radiogroup" data-i18n-aria="log.sport">
+          <label class="chip"><input class="vh" type="radio" name="sport" value="1"><span><b>🏃</b><span data-i18n="sport.1"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="2"><span><b>🚴</b><span data-i18n="sport.2"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="3"><span><b>🏊</b><span data-i18n="sport.3"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="4"><span><b>🏋️</b><span data-i18n="sport.4"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="5"><span><b>⚽</b><span data-i18n="sport.5"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="6"><span><b>🎾</b><span data-i18n="sport.6"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="10"><span><b>🧗</b><span data-i18n="sport.10"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="8"><span><b>🧘</b><span data-i18n="sport.8"></span></span></label>
+          <label class="chip"><input class="vh" type="radio" name="sport" value="9"><span><b>🏅</b><span data-i18n="sport.9"></span></span></label>
         </div>
         <div class="row2">
-          <label><span class="field-label">Day</span><input type="date" name="date" required></label>
-          <label><span class="field-label">Note (optional)</span><input name="note" maxlength="80" placeholder="e.g. 10 km, legs" autocomplete="off"></label>
+          <label><span class="field-label" data-i18n="log.day"></span><input type="date" name="date" required></label>
+          <label><span class="field-label" data-i18n="log.note"></span><input name="note" maxlength="80" data-i18n-ph="log.notePh" autocomplete="off"></label>
         </div>
         <p id="log-hint"></p>
-        <button id="log-btn" class="btn" type="submit">Log session</button>
+        <button id="log-btn" class="btn" type="submit" data-i18n="log.submit"></button>
         <p id="log-msg" role="status"></p>
       </form>
     </section>
     <section class="card" id="mine-card" hidden>
-      <h2 id="mine-title">Your week</h2>
+      <h2 id="mine-title"></h2>
       <ul id="mine" class="list ses"></ul>
     </section>
     <section class="card">
-      <h2>Latest from everyone</h2>
+      <h2 data-i18n="feed.title"></h2>
       <div id="feed" class="feed"></div>
-      <button id="feed-more" class="btn ghost feed-more" data-act="feed-more" hidden>Show more</button>
+      <button id="feed-more" class="btn ghost feed-more" data-act="feed-more" data-i18n="feed.more" hidden></button>
     </section>
   </div>
 
   <div id="view-s1" class="view" hidden>
-    <div class="view-head"><h2>Season 1 · the dinner pot</h2><p>Sep 2025 – Mar 2026. The fines paid for one homemade dinner.</p></div>
+    <div class="view-head"><h2 data-i18n="s1.head"></h2><p data-i18n="s1.headSub"></p></div>
     <div id="stats"></div>
 
     <section class="card">
-      <h2><span class="n">1</span>The pot</h2>
-      <p class="lead">Everyone's fine, and what they still owe after cash already given, food bought and payments settled.</p>
+      <h2><span class="n">1</span><span data-i18n="pot.title"></span></h2>
+      <p class="lead" data-i18n="pot.lead"></p>
       <div id="pot"></div>
     </section>
 
     <section class="card">
-      <h2><span class="n">2</span>Shopping</h2>
-      <p class="lead">Bought something for the dinner with your own money? Add it here.</p>
+      <h2><span class="n">2</span><span data-i18n="shop.title"></span></h2>
+      <p class="lead" data-i18n="shop.lead"></p>
       <form id="shop-form" class="add">
-        <select name="by" id="shop-by" aria-label="Who paid"></select>
-        <input class="wide" name="what" placeholder="What (e.g. 3 kg of meat)" maxlength="80" aria-label="What">
-        <input name="amount" inputmode="decimal" placeholder="€" aria-label="Amount in euros">
-        <button class="btn" type="submit">Add</button>
+        <select name="by" id="shop-by" data-i18n-aria="shop.whoAria"></select>
+        <input class="wide" name="what" data-i18n-ph="shop.whatPh" maxlength="80" data-i18n-aria="shop.whatAria">
+        <input name="amount" inputmode="decimal" placeholder="€" data-i18n-aria="shop.amountAria">
+        <button class="btn" type="submit" data-i18n="shop.add"></button>
       </form>
       <ul id="shop-list" class="list"></ul>
       <div id="shop-total"></div>
@@ -410,69 +415,69 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
     </section>
 
     <section class="card">
-      <h2><span class="n">3</span>Settle up</h2>
+      <h2><span class="n">3</span><span data-i18n="settle.title"></span></h2>
       <p class="lead" id="settle-lead"></p>
       <ul id="transfers" class="list"></ul>
       <div id="settle-notes"></div>
 
-      <h3>Balances</h3>
+      <h3 data-i18n="settle.balances"></h3>
       <ul id="balances" class="list"></ul>
 
-      <h3>Payments done</h3>
+      <h3 data-i18n="settle.payments"></h3>
       <ul id="payments" class="list"></ul>
       <details>
-        <summary>Record another payment</summary>
+        <summary data-i18n="settle.another"></summary>
         <form id="pay-form" class="add">
-          <select name="from" id="pay-from" aria-label="From"></select>
-          <select name="to" id="pay-to" aria-label="To"></select>
-          <input name="amount" inputmode="decimal" placeholder="€" aria-label="Amount in euros">
-          <button class="btn" type="submit">Record</button>
+          <select name="from" id="pay-from" data-i18n-aria="settle.from"></select>
+          <select name="to" id="pay-to" data-i18n-aria="settle.to"></select>
+          <input name="amount" inputmode="decimal" placeholder="€" data-i18n-aria="shop.amountAria">
+          <button class="btn" type="submit" data-i18n="settle.record"></button>
         </form>
       </details>
     </section>
 
     <section class="card" id="s1-log" hidden>
-      <h2>Season 1 log</h2>
+      <h2 data-i18n="s1log.title"></h2>
       <p class="lead" id="s1-lead"></p>
       <div id="s1-grid"></div>
-      <h3>Fines</h3>
+      <h3 data-i18n="s1log.fines"></h3>
       <div id="s1-fines"></div>
     </section>
   </div>
 
-  <footer>Everything is encrypted in your browser before it is saved, photos included. <button data-act="logout">Log out</button></footer>
+  <footer><span data-i18n="footer"></span> <button data-act="logout" data-i18n="logout"></button></footer>
 </main>
 
 <dialog id="sheet"><div class="dlg">
-  <div class="dlg-head"><div><h2 id="sheet-title"></h2><div class="sub" id="sheet-sub"></div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="dlg-head"><div><h2 id="sheet-title"></h2><div class="sub" id="sheet-sub"></div></div><button class="x" data-act="close" data-i18n-aria="close">×</button></div>
   <ul id="sheet-list" class="list ses"></ul>
 </div></dialog>
 
 <dialog id="viewer">
-  <button class="x" data-act="close" aria-label="Close">×</button>
+  <button class="x" data-act="close" data-i18n-aria="close">×</button>
   <img id="viewer-img" alt="">
   <div id="viewer-cap"></div>
 </dialog>
 
 <dialog id="account"><div class="dlg">
-  <div class="dlg-head"><h2>Account</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
-  <p class="sub">Logged in as <b id="acc-name"></b>. Your login name is <code id="acc-login"></code>.</p>
+  <div class="dlg-head"><h2 data-i18n="acc.title"></h2><button class="x" data-act="close" data-i18n-aria="close">×</button></div>
+  <p class="sub"><span data-i18n="acc.loggedAs"></span> <b id="acc-name"></b>. <span data-i18n="acc.loginName"></span> <code id="acc-login"></code>.</p>
   <form id="pw-form">
-    <h3>Change password</h3>
-    <input type="password" name="pw1" autocomplete="new-password" placeholder="New password (8+ characters)">
-    <input type="password" name="pw2" autocomplete="new-password" placeholder="Repeat it">
-    <button class="btn" type="submit">Save password</button>
+    <h3 data-i18n="acc.changePw"></h3>
+    <input type="password" name="pw1" autocomplete="new-password" data-i18n-ph="acc.newPw">
+    <input type="password" name="pw2" autocomplete="new-password" data-i18n-ph="acc.repeat">
+    <button class="btn" type="submit" data-i18n="acc.savePw"></button>
     <p id="pw-msg" class="sub"></p>
   </form>
   <div id="admin" hidden>
-    <h3>Friends' logins</h3>
-    <p class="sub">“New password” replaces theirs. Send it to them privately.</p>
+    <h3 data-i18n="acc.friends"></h3>
+    <p class="sub" data-i18n="acc.friendsLead"></p>
     <ul id="admin-list" class="list"></ul>
-    <p><button class="btn ghost small" data-act="setup-open">Replace the GitHub token</button></p>
+    <p><button class="btn ghost small" data-act="setup-open" data-i18n="acc.replaceToken"></button></p>
   </div>
-  <p><button class="btn ghost" data-act="logout">Log out</button></p>
+  <p><button class="btn ghost" data-act="logout" data-i18n="logout"></button></p>
 </div></dialog>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

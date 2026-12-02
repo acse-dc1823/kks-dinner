@@ -1,25 +1,26 @@
-import { compute, parseEuros } from './ledger.js?v=6';
-import * as S from './store.js?v=6';
-import * as K from './season.js?v=6';
-import * as P from './photos.js?v=6';
+import { compute, parseEuros } from './ledger.js?v=7';
+import * as S from './store.js?v=7';
+import * as K from './season.js?v=7';
+import * as P from './photos.js?v=7';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=7';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = (cents) =>
-  new Intl.NumberFormat('en-IE', {
+  new Intl.NumberFormat(getLang() === 'es' ? 'es-ES' : 'en-IE', {
     style: 'currency',
     currency: 'EUR',
     minimumFractionDigits: cents % 100 ? 2 : 0,
     maximumFractionDigits: 2,
   }).format(Math.abs(cents) / 100);
-const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const day = (iso) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 const noon = (date) => new Date(`${date}T12:00:00`);
-const dayShort = (date) => noon(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const dayLong = (date) => noon(date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const dayShort = (date) => noon(date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+const dayLong = (date) => noon(date).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 const span = (a, b) =>
   noon(a).getMonth() === noon(b).getMonth() ? `${noon(a).getDate()}–${dayShort(b)}` : `${dayShort(a)} – ${dayShort(b)}`;
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const sportName = (code) => t(`sport.${K.sport(code).code}`);
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
@@ -106,7 +107,7 @@ $('#login').addEventListener('submit', async (ev) => {
   const remember = $('#remember').checked;
   err.textContent = '';
   btn.disabled = true;
-  btn.textContent = 'Unlocking…';
+  btn.textContent = t('login.unlocking');
   try {
     if (S.normName(name)) {
       const uk = await S.deriveUserKey(name, pw);
@@ -120,7 +121,7 @@ $('#login').addEventListener('submit', async (ev) => {
     try {
       await S.unseal(key, S.CONF.check);
     } catch {
-      throw new Error(S.normName(name) ? 'Wrong name or password' : 'Wrong password. Did you forget your name?');
+      throw new Error(S.normName(name) ? t('login.wrong') : t('login.wrongNoName'));
     }
     if (remember) store.set('kks.key', await S.exportKey(key));
     await startGroup(key);
@@ -128,7 +129,7 @@ $('#login').addEventListener('submit', async (ev) => {
     err.textContent = e.message;
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Unlock';
+    btn.textContent = t('login.unlock');
   }
 });
 
@@ -189,9 +190,9 @@ async function refresh() {
       dropToken();
       await loadAll();
     }
-    setStatus(st.token ? 'Synced' : 'Read-only', st.token ? 'ok' : 'warn');
+    setStatus(st.token ? t('status.synced') : t('status.readonly'), st.token ? 'ok' : 'warn');
   } catch (e) {
-    setStatus(e.status === 403 ? 'Rate-limited, retrying' : 'Offline', 'bad');
+    setStatus(e.status === 403 ? t('status.ratelimited') : t('status.offline'), 'bad');
   }
   if (!st.busy) render();
 }
@@ -204,10 +205,10 @@ function setStatus(text, kind) {
 }
 
 // Runs a save, with the busy state and error handling shared by every action.
-async function persist(run, okText = 'Saved') {
+async function persist(run, okText = t('status.saved')) {
   if (!st.token) return false;
   st.busy = true;
-  setStatus('Saving…', 'busy');
+  setStatus(t('status.saving'), 'busy');
   document.body.classList.add('saving');
   try {
     await run();
@@ -215,7 +216,7 @@ async function persist(run, okText = 'Saved') {
     return true;
   } catch (e) {
     const auth = e.status === 401 || e.status === 403;
-    setStatus(auth ? 'Token expired, set it up again' : 'Save failed, try again', 'bad');
+    setStatus(auth ? t('status.tokenExpired') : t('status.saveFailed'), 'bad');
     if (e.status === 401) dropToken();
     if (auth) st.showSetup = true;
     return false;
@@ -270,7 +271,7 @@ function renderChrome() {
   $('#me-pick').hidden = user;
   if (!user && st.data)
     $('#me').innerHTML =
-      `<option value="">someone</option>` +
+      `<option value="">${t('me.someone')}</option>` +
       st.data.people.map((p) => `<option value="${p.id}" ${p.id === st.me ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const acc = $('#account-btn');
   acc.hidden = !user;
@@ -284,9 +285,7 @@ function renderChrome() {
     else tab.removeAttribute('aria-current');
   }
   $('#readonly').hidden = Boolean(st.token) || st.showSetup;
-  $('#readonly-text').textContent = st.expired
-    ? 'The GitHub access token expired, so nothing can be saved. Paste a new one to switch editing back on.'
-    : 'View only: editing is not switched on yet.';
+  $('#readonly-text').textContent = st.expired ? t('readonly.expired') : t('readonly.off');
   $('#setup').hidden = !st.showSetup;
 }
 
@@ -294,22 +293,22 @@ const tile = (label, big, small, cls = '') =>
   `<div class="tile ${cls}"><span>${label}</span><b>${big}</b><small>${small}</small></div>`;
 
 // Weeks × people grid, shared by both seasons.
-function gridHTML(s, t, season) {
-  const head = t.weeks
+function gridHTML(s, tl, season) {
+  const head = tl.weeks
     .map((w) => `<th scope="col" class="${w.status === 'current' ? 'cur' : ''}">${w.i + 1}<small>${noon(w.start).getDate()}/${noon(w.start).getMonth() + 1}</small></th>`)
     .join('');
   const cell = (r, w) => {
     if (w.status === 'future') return `<td><span class="c fut"></span></td>`;
     const n = r.counts[w.i];
     const cls = n >= s.target ? 'ok' : w.status === 'past' ? 'miss' : 'now';
-    return `<td><button class="c ${cls}${w.status === 'current' ? ' cur' : ''}" data-act="sheet" data-season="${season}" data-id="${r.id}" data-week="${w.i}" aria-label="${esc(r.name)}, week ${w.i + 1}: ${n}">${n}</button></td>`;
+    return `<td><button class="c ${cls}${w.status === 'current' ? ' cur' : ''}" data-act="sheet" data-season="${season}" data-id="${r.id}" data-week="${w.i}" aria-label="${esc(t('grid.cell', { name: r.name, w: w.i + 1, n }))}">${n}</button></td>`;
   };
-  const body = t.rows
-    .map((r) => `<tr class="${r.id === st.me ? 'me' : ''}"><th scope="row" class="name">${esc(r.name)}</th>${t.weeks.map((w) => cell(r, w)).join('')}</tr>`)
+  const body = tl.rows
+    .map((r) => `<tr class="${r.id === st.me ? 'me' : ''}"><th scope="row" class="name">${esc(r.name)}</th>${tl.weeks.map((w) => cell(r, w)).join('')}</tr>`)
     .join('');
-  return `<div class="weeks-wrap"><table class="weeks"><thead><tr><th class="name">Week</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <div class="legend"><span><i class="c ok"></i>${s.target}+ sessions</span><span><i class="c miss"></i>under ${s.target}: ${money(s.fine)}</span>${
-      t.current !== null ? `<span><i class="c now cur"></i>this week</span>` : ''
+  return `<div class="weeks-wrap"><table class="weeks"><thead><tr><th class="name">${t('grid.week')}</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="legend"><span><i class="c ok"></i>${t('legend.ok', { n: s.target })}</span><span><i class="c miss"></i>${t('legend.miss', { n: s.target, fine: money(s.fine) })}</span>${
+      tl.current !== null ? `<span><i class="c now cur"></i>${t('legend.now')}</span>` : ''
     }</div>`;
 }
 
@@ -327,11 +326,11 @@ function setGrid(el, html, key) {
   st.scrolled[key] = true;
 }
 
-function finesHTML(t) {
-  const rows = t.rows
+function finesHTML(tl) {
+  const rows = tl.rows
     .map(
       (r) => `<tr class="${r.id === st.me ? 'me' : ''}">
-        <td><div class="who">${esc(r.name)}</div>${r.missed ? `<div class="sub">week${r.missed > 1 ? 's' : ''} ${r.missedWeeks.map((i) => i + 1).join(', ')}</div>` : ''}</td>
+        <td><div class="who">${esc(r.name)}</div>${r.missed ? `<div class="sub">${t('fines.weeks', { n: r.missed, list: r.missedWeeks.map((i) => i + 1).join(', ') })}</div>` : ''}</td>
         <td class="num">${r.total}</td>
         <td class="num">${r.missed}</td>
         <td class="num">${r.fine ? `<span class="amt owe">${money(r.fine)}</span>` : '<span class="pill ok">✓</span>'}</td>
@@ -339,19 +338,19 @@ function finesHTML(t) {
     )
     .join('');
   return `<table class="grid">
-    <thead><tr><th>Who</th><th class="num">Sessions</th><th class="num">Missed</th><th class="num">Fine</th></tr></thead>
+    <thead><tr><th>${t('th.who')}</th><th class="num">${t('th.sessions')}</th><th class="num">${t('th.missed')}</th><th class="num">${t('th.fine')}</th></tr></thead>
     <tbody>${rows}</tbody>
-    <tfoot><tr><td>Total</td><td class="num">${t.rows.reduce((a, r) => a + r.total, 0)}</td><td class="num">${t.missed}</td><td class="num">${money(t.pot)}</td></tr></tfoot>
+    <tfoot><tr><td>${t('total')}</td><td class="num">${tl.rows.reduce((a, r) => a + r.total, 0)}</td><td class="num">${tl.missed}</td><td class="num">${money(tl.pot)}</td></tr></tfoot>
   </table>`;
 }
 
 function renderS1Log() {
   $('#s1-log').hidden = !st.s1;
   if (!st.s1) return;
-  const t = K.tally(st.s1, K.localDate());
-  $('#s1-lead').textContent = `${st.s1.weeks} weeks and ${t.rows.reduce((a, r) => a + r.total, 0)} sessions, from the spreadsheet. Tap a week to see the sports.`;
-  if (!$('#view-s1').hidden) setGrid($('#s1-grid'), gridHTML(st.s1, t, 's1'), 's1');
-  $('#s1-fines').innerHTML = finesHTML(t);
+  const tl = K.tally(st.s1, K.localDate());
+  $('#s1-lead').textContent = t('s1log.lead', { w: st.s1.weeks, n: tl.rows.reduce((a, r) => a + r.total, 0) });
+  if (!$('#view-s1').hidden) setGrid($('#s1-grid'), gridHTML(st.s1, tl, 's1'), 's1');
+  $('#s1-fines').innerHTML = finesHTML(tl);
 }
 
 // ---------- season 2: this week ----------
@@ -359,33 +358,33 @@ function renderS1Log() {
 function renderWeek() {
   const s = st.s2;
   const today = K.localDate();
-  const t = K.tally(s, today);
+  const tl = K.tally(s, today);
   const last = s.weeks - 1;
 
   let first;
-  if (!t.started) {
+  if (!tl.started) {
     const d = K.dayNum(s.start) - K.dayNum(today);
-    first = tile('Starts', dayShort(s.start), d === 1 ? 'tomorrow' : `in ${d} days`, 'accent');
-  } else if (t.over) first = tile('Season 2', 'Over', `ended ${dayShort(K.seasonEnd(s))}`, 'accent');
-  else first = tile('Week', `${t.current + 1}<small> of ${s.weeks}</small>`, span(t.weeks[t.current].start, t.weeks[t.current].end), 'accent');
+    first = tile(t('tile.starts'), dayShort(s.start), d === 1 ? t('tile.tomorrow') : t('tile.inDays', { n: d }), 'accent');
+  } else if (tl.over) first = tile(t('tile.season2'), t('tile.over'), t('tile.ended', { d: dayShort(K.seasonEnd(s)) }), 'accent');
+  else first = tile(t('tile.week'), `${tl.current + 1}<small>${t('tile.of', { n: s.weeks })}</small>`, span(tl.weeks[tl.current].start, tl.weeks[tl.current].end), 'accent');
   $('#s2-stats').innerHTML =
     first +
-    tile('Pot so far', money(t.pot), plural(t.missed, 'missed week')) +
-    tile('Done this week', t.current === null ? '–' : `${t.doneThisWeek}/${s.people.length}`, `${s.target}+ sessions`);
+    tile(t('tile.pot'), money(tl.pot), t('tile.missed', { n: tl.missed })) +
+    tile(t('tile.done'), tl.current === null ? '–' : `${tl.doneThisWeek}/${s.people.length}`, t('tile.sessionsPlus', { n: s.target }));
 
   // focus card
-  const fw = Math.max(0, Math.min(last, st.focus ?? t.current ?? (t.over ? last : 0)));
-  const W = t.weeks[fw];
+  const fw = Math.max(0, Math.min(last, st.focus ?? tl.current ?? (tl.over ? last : 0)));
+  const W = tl.weeks[fw];
   const left = K.dayNum(W.end) - K.dayNum(today) + 1;
   const state =
     W.status === 'current'
-      ? left === 1 ? 'this week · last day' : `this week · ${left} days left`
-      : W.status === 'past' ? 'closed' : 'not started';
+      ? left === 1 ? t('week.lastDay') : t('week.daysLeft', { n: left })
+      : W.status === 'past' ? t('week.closed') : t('week.notStarted');
   $('#focus-head').innerHTML = `
-    <button class="x nav" data-act="focus" data-d="-1" ${fw === 0 ? 'disabled' : ''} aria-label="Previous week">‹</button>
-    <div><h2>Week ${fw + 1} <span class="range">${span(W.start, W.end)}</span></h2><div class="sub">${state}</div></div>
-    <button class="x nav" data-act="focus" data-d="1" ${fw === last ? 'disabled' : ''} aria-label="Next week">›</button>`;
-  $('#focus-list').innerHTML = t.rows
+    <button class="x nav" data-act="focus" data-d="-1" ${fw === 0 ? 'disabled' : ''} aria-label="${t('week.prev')}">‹</button>
+    <div><h2>${t('week.title', { n: fw + 1 })} <span class="range">${span(W.start, W.end)}</span></h2><div class="sub">${state}</div></div>
+    <button class="x nav" data-act="focus" data-d="1" ${fw === last ? 'disabled' : ''} aria-label="${t('week.next')}">›</button>`;
+  $('#focus-list').innerHTML = tl.rows
     .map((r) => {
       const ss = r.sessions[fw];
       const k = ss.length;
@@ -393,25 +392,25 @@ function renderWeek() {
         Array.from({ length: s.target }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('') +
         (k > s.target ? `<em>+${k - s.target}</em>` : '');
       let note = '';
-      if (k >= s.target) note = '<span class="pill ok">✓ done</span>';
+      if (k >= s.target) note = `<span class="pill ok">${t('week.done')}</span>`;
       else if (W.status === 'past') note = `<span class="amt owe">${money(s.fine)}</span>`;
-      else if (W.status === 'current') note = `<span class="togo">${s.target - k} to go</span>`;
+      else if (W.status === 'current') note = `<span class="togo">${t('week.toGo', { n: s.target - k })}</span>`;
       return `<li><button class="wk-row ${r.id === st.me ? 'me' : ''}" data-act="sheet" data-season="s2" data-id="${r.id}" data-week="${fw}" ${W.status === 'future' ? 'disabled' : ''}>
         <span class="who">${esc(r.name)}</span>
-        <span class="pips" aria-label="${k} of ${s.target}">${pips}</span>
+        <span class="pips" aria-label="${t('week.pips', { k, n: s.target })}">${pips}</span>
         <span class="icons">${ss.map((x) => K.sport(x.sport).icon).join('')}</span>
         <span class="st">${note}</span>
       </button></li>`;
     })
     .join('');
-  $('#focus-foot').textContent = !t.started
-    ? `Season 2 starts on ${dayLong(s.start)} and runs ${s.weeks} weeks, until ${dayLong(K.seasonEnd(s))}.`
+  $('#focus-foot').textContent = !tl.started
+    ? t('foot.notStarted', { start: dayLong(s.start), n: s.weeks, end: dayLong(K.seasonEnd(s)) })
     : W.status === 'current'
-      ? `The week closes on Sunday night. Fewer than ${s.target} sessions costs ${money(s.fine)}. Tap a name to see the photos.`
-      : 'Tap a name to see the photos.';
+      ? t('foot.current', { n: s.target, fine: money(s.fine) })
+      : t('foot.tap');
 
-  if (!$('#view-week').hidden) setGrid($('#s2-grid'), gridHTML(s, t, 's2'), 's2');
-  $('#s2-fines').innerHTML = finesHTML(t);
+  if (!$('#view-week').hidden) setGrid($('#s2-grid'), gridHTML(s, tl, 's2'), 's2');
+  $('#s2-fines').innerHTML = finesHTML(tl);
 }
 
 // ---------- season 2: log a session ----------
@@ -439,11 +438,11 @@ function feedPost(x) {
   const sure = st.confirm === x.id;
   return `<article class="post ${x.by === st.me ? 'me' : ''}">
     <header>
-      <div class="post-who"><b>${esc(nameOf(x.by))}</b> <span>${sp.icon} ${sp.name}</span>
-        <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · added ${late} days later` : ''}</div></div>
-      ${canDelete(x) ? `<button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? 'Delete?' : 'Delete'}</button>` : ''}
+      <div class="post-who"><b>${esc(nameOf(x.by))}</b> <span>${sp.icon} ${sportName(x.sport)}</span>
+        <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}</div></div>
+      ${canDelete(x) ? `<button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? t('ses.deleteQ') : t('ses.delete')}</button>` : ''}
     </header>
-    ${x.photo ? `<button class="post-img" data-act="view" data-id="${x.id}" aria-label="Open photo">${P.img(P.photoPath(x.id), 'big')}</button>` : ''}
+    ${x.photo ? `<button class="post-img" data-act="view" data-id="${x.id}" aria-label="${t('ses.open')}">${P.img(P.photoPath(x.id), 'big')}</button>` : ''}
     ${x.note ? `<p class="note">${esc(x.note)}</p>` : ''}
   </article>`;
 }
@@ -453,13 +452,13 @@ function sessionItem(x, { who = true } = {}) {
   const late = lateDays(x);
   const mine = canDelete(x);
   const pic = x.photo
-    ? `<button class="thumb-btn" data-act="view" data-id="${x.id}" aria-label="Open photo">${P.img(P.photoPath(x.id, true))}</button>`
+    ? `<button class="thumb-btn" data-act="view" data-id="${x.id}" aria-label="${t('ses.open')}">${P.img(P.photoPath(x.id, true))}</button>`
     : `<span class="thumb icon">${sp.icon}</span>`;
   return `<li class="${x.by === st.me ? 'me' : ''}">
     ${pic}
-    <div><div class="what">${sp.icon} ${sp.name}${who ? ` · ${esc(nameOf(x.by))}` : ''}</div>
-      <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · added ${late} days later` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></div>
-    ${mine ? `<button class="x ${st.confirm === x.id ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'} aria-label="Delete">${st.confirm === x.id ? 'Delete?' : '×'}</button>` : ''}
+    <div><div class="what">${sp.icon} ${sportName(x.sport)}${who ? ` · ${esc(nameOf(x.by))}` : ''}</div>
+      <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></div>
+    ${mine ? `<button class="x ${st.confirm === x.id ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'} aria-label="${t('ses.delete')}">${st.confirm === x.id ? t('ses.deleteQ') : '×'}</button>` : ''}
   </li>`;
 }
 
@@ -469,13 +468,13 @@ function renderLogHint() {
   if (!s || !date) return ($('#log-hint').textContent = '');
   const w = K.weekOf(s, date);
   const n = s.sessions.filter((x) => x.by === st.user.id && K.weekOf(s, x.date) === w).length;
-  $('#log-hint').textContent = w >= 0 && w < s.weeks ? `Counts for week ${w + 1} · you have ${n} there` : '';
+  $('#log-hint').textContent = w >= 0 && w < s.weeks ? t('log.hint', { w: w + 1, n }) : '';
 }
 
 function renderLogView() {
   const s = st.s2;
   const today = K.localDate();
-  const t = K.tally(s, today);
+  const tl = K.tally(s, today);
   const f = $('#log-form');
   const range = logRange(s, today);
   const open = Boolean(range && st.token);
@@ -483,12 +482,10 @@ function renderLogView() {
   $('#picker').classList.toggle('off', !open);
   const closed = $('#log-closed');
   closed.hidden = open;
-  closed.textContent = !t.started
-    ? `Logging opens on ${dayLong(s.start)}, the first day of Season 2.`
-    : !range ? 'Season 2 is over.'
-      : st.expired
-        ? 'The GitHub access token expired, so nothing can be logged until David pastes a new one. Sessions from the last 7 days can still be logged once it is back.'
-        : 'Editing is off, so nothing can be logged right now.';
+  closed.textContent = !tl.started
+    ? t('log.closedStart', { d: dayLong(s.start) })
+    : !range ? t('log.closedOver')
+      : st.expired ? t('log.closedExpired') : t('log.closedOff');
   if (range) {
     f.date.min = range.min;
     f.date.max = range.max;
@@ -496,19 +493,19 @@ function renderLogView() {
   }
   renderLogHint();
 
-  const cur = t.current;
+  const cur = tl.current;
   $('#mine-card').hidden = cur === null;
   if (cur !== null) {
-    const mine = t.rows.find((r) => r.id === st.user.id)?.sessions[cur] || [];
-    $('#mine-title').textContent = `Your week ${cur + 1}: ${mine.length} of ${s.target}`;
+    const mine = tl.rows.find((r) => r.id === st.user.id)?.sessions[cur] || [];
+    $('#mine-title').textContent = t('mine.title', { w: cur + 1, n: mine.length, t: s.target });
     $('#mine').innerHTML = mine.length
       ? mine.map((x) => sessionItem(x, { who: false })).join('')
-      : `<li class="empty">Nothing logged this week yet.</li>`;
+      : `<li class="empty">${t('mine.empty')}</li>`;
   }
   const latest = [...s.sessions].sort((a, b) => b.at.localeCompare(a.at));
   $('#feed').innerHTML = latest.length
     ? latest.slice(0, st.feedLimit).map(feedPost).join('')
-    : `<p class="feed-empty">No sessions yet. The first photo goes here.</p>`;
+    : `<p class="feed-empty">${t('feed.empty')}</p>`;
   $('#feed-more').hidden = latest.length <= st.feedLimit;
 }
 
@@ -518,7 +515,7 @@ function logMsg(text, kind = '') {
   el.dataset.kind = kind;
 }
 
-const PICKER_EMPTY = $('#picker .ph').innerHTML;
+const pickerEmpty = () => `<b>📷</b><span data-i18n="log.addPhoto">${t('log.addPhoto')}</span>`;
 
 function clearPicker() {
   const f = $('#log-form');
@@ -528,7 +525,7 @@ function clearPicker() {
   pv.removeAttribute('src');
   pv.hidden = true;
   $('#picker').classList.remove('has');
-  $('#picker .ph').innerHTML = PICKER_EMPTY;
+  $('#picker .ph').innerHTML = pickerEmpty();
 }
 
 $('#log-form').photo.addEventListener('change', (ev) => {
@@ -541,9 +538,9 @@ $('#log-form').photo.addEventListener('change', (ev) => {
   pv.onerror = () => {
     pv.hidden = true;
     $('#picker').classList.remove('has');
-    $('#picker .ph').innerHTML = `<b>✓</b>${esc(file.name)}<br><small>No preview in this browser, but it uploads fine</small>`;
+    $('#picker .ph').innerHTML = `<b>✓</b>${esc(file.name)}<br><small>${t('picker.noPreview')}</small>`;
   };
-  $('#picker .ph').innerHTML = PICKER_EMPTY;
+  $('#picker .ph').innerHTML = pickerEmpty();
   pv.src = URL.createObjectURL(file);
   pv.hidden = false;
   $('#picker').classList.add('has');
@@ -560,37 +557,47 @@ $('#log-form').addEventListener('submit', async (ev) => {
   const date = f.date.value;
   const note = f.note.value.trim();
   const range = logRange(st.s2, K.localDate());
-  if (!range) return logMsg('Logging is closed', 'bad');
-  if (!file) return logMsg('Add a photo first', 'bad');
-  if (!sport) return logMsg('Pick the sport', 'bad');
+  if (!range) return logMsg(t('log.isClosed'), 'bad');
+  if (!file) return logMsg(t('log.needPhoto'), 'bad');
+  if (!sport) return logMsg(t('log.needSport'), 'bad');
   if (!date || date < range.min || date > range.max)
-    return logMsg(`Pick a day between ${dayLong(range.min)} and ${dayLong(range.max)}`, 'bad');
+    return logMsg(t('log.pickDay', { a: dayLong(range.min), b: dayLong(range.max) }), 'bad');
 
   const btn = $('#log-btn');
   let ok = false;
-  btn.textContent = 'Uploading…';
+  btn.textContent = t('log.uploading');
+  btn.disabled = true;
+  // Shrink (and convert a HEIC) first, so a photo that can't be read says so
+  // instead of looking like a connection problem.
+  logMsg(t('log.preparing'));
+  let pic;
+  try {
+    pic = await P.prepare(file);
+  } catch (e) {
+    btn.textContent = t('log.submit');
+    btn.disabled = false;
+    return logMsg(e.message, 'bad');
+  }
   const done = await persist(async () => {
-    logMsg('Preparing the photo…');
-    const pic = await P.prepare(file);
-    logMsg('Encrypting and uploading…');
+    logMsg(t('log.encrypting'));
     const id = S.uid();
     await P.upload(st.gk, st.token, id, pic);
-    logMsg('Saving…');
+    logMsg(t('log.saving'));
     const by = st.user.id;
     const at = new Date().toISOString();
     st.s2 = (await S.mutateJSON(st.gk, st.token, S.CONF.s2Path, (d) => d.sessions.push({ id, by, sport, date, note, at, photo: true }))).data;
     ok = true;
-  }, 'Logged');
-  btn.textContent = 'Log session';
+  }, t('status.logged'));
+  btn.textContent = t('log.submit');
   if (done && ok) {
     const w = K.weekOf(st.s2, date);
     const n = st.s2.sessions.filter((x) => x.by === st.user.id && K.weekOf(st.s2, x.date) === w).length;
     f.reset();
     clearPicker();
-    logMsg(`Logged. Week ${w + 1}: ${n} of ${st.s2.target}${n >= st.s2.target ? ' ✓' : ''}`, 'ok');
+    logMsg(t('log.done', { w: w + 1, n, t: st.s2.target, ok: n >= st.s2.target ? ' ✓' : '' }), 'ok');
     render();
   } else if (!done) {
-    logMsg(st.showSetup ? 'The access token expired: see the box at the top.' : 'Upload failed. Check your connection and try again.', 'bad');
+    logMsg(st.showSetup ? t('log.tokenExpired') : t('log.failed'), 'bad');
   }
 });
 
@@ -608,36 +615,36 @@ function renderSheet() {
   const { season, id, week } = st.sheet;
   const s = season === 's2' ? st.s2 : st.s1;
   if (!s) return;
-  const t = K.tally(s, K.localDate());
-  const r = t.rows.find((x) => x.id === id);
-  const W = t.weeks[week];
+  const tl = K.tally(s, K.localDate());
+  const r = tl.rows.find((x) => x.id === id);
+  const W = tl.weeks[week];
   if (!r || !W) return;
   const list = r.sessions[week];
   const status =
-    list.length >= s.target ? `<span class="pill ok">✓ ${list.length} sessions</span>`
-      : W.status === 'past' ? `<span class="amt owe">${list.length} of ${s.target} · ${money(s.fine)}</span>`
-        : `${list.length} of ${s.target} so far`;
-  $('#sheet-title').innerHTML = `${esc(r.name)} · week ${week + 1}`;
+    list.length >= s.target ? `<span class="pill ok">${t('sheet.done', { n: list.length })}</span>`
+      : W.status === 'past' ? `<span class="amt owe">${t('sheet.missed', { n: list.length, t: s.target, fine: money(s.fine) })}</span>`
+        : t('sheet.soFar', { n: list.length, t: s.target });
+  $('#sheet-title').textContent = t('sheet.title', { name: r.name, w: week + 1 });
   $('#sheet-sub').innerHTML = `${span(W.start, W.end)} · ${status}`;
   $('#sheet-list').innerHTML = list.length
     ? season === 's2'
       ? list.map((x) => sessionItem(x, { who: false })).join('')
-      : list.map((x) => `<li><span class="thumb icon">${K.sport(x.sport).icon}</span><div class="what">${K.sport(x.sport).name}</div></li>`).join('')
-    : `<li class="empty">Nothing logged that week.</li>`;
+      : list.map((x) => `<li><span class="thumb icon">${K.sport(x.sport).icon}</span><div class="what">${sportName(x.sport)}</div></li>`).join('')
+    : `<li class="empty">${t('sheet.empty')}</li>`;
 }
 
 async function openViewer(id) {
   const x = st.s2?.sessions.find((s) => s.id === id);
   if (!x) return;
   const sp = K.sport(x.sport);
-  $('#viewer-cap').innerHTML = `${sp.icon} ${sp.name} · ${esc(nameOf(x.by))} · ${dayLong(x.date)}${x.note ? ` · ${esc(x.note)}` : ''}`;
+  $('#viewer-cap').innerHTML = `${sp.icon} ${sportName(x.sport)} · ${esc(nameOf(x.by))} · ${dayLong(x.date)}${x.note ? ` · ${esc(x.note)}` : ''}`;
   const img = $('#viewer-img');
   img.src = P.cached(P.photoPath(id, true)) || '';
   if (!$('#viewer').open) $('#viewer').showModal();
   try {
     img.src = await P.load(P.photoPath(id));
   } catch {
-    $('#viewer-cap').textContent = 'Could not load the photo. Try again in a minute.';
+    $('#viewer-cap').textContent = t('viewer.failed');
   }
 }
 
@@ -654,9 +661,9 @@ function renderAccount() {
       const sure = st.confirm === `reset:${p.id}`;
       return `<li><div>
           <div class="what">${esc(p.name)}</div>
-          ${pw ? `<div class="newpw">name <code>${p.id}</code> · password <code>${esc(pw)}</code> <button class="btn small ghost" data-act="copy" data-text="${esc(`KKS Fitness login: ${location.origin}${location.pathname}\nName: ${p.id}\nPassword: ${pw}`)}">Copy</button></div>` : `<div class="sub">name ${p.id}</div>`}
+          ${pw ? `<div class="newpw">${t('adm.user')} <code>${p.id}</code> · ${t('adm.pass')} <code>${esc(pw)}</code> <button class="btn small ghost" data-act="copy" data-text="${esc(t('adm.copyText', { url: `${location.origin}${location.pathname}`, id: p.id, pw }))}">${t('adm.copy')}</button></div>` : `<div class="sub">${t('adm.user')} ${p.id}</div>`}
         </div>
-        <button class="btn small ghost ${sure ? 'sure' : ''}" data-act="reset" data-id="${p.id}" ${st.token ? '' : 'disabled'}>${sure ? 'Replace it?' : 'New password'}</button></li>`;
+        <button class="btn small ghost ${sure ? 'sure' : ''}" data-act="reset" data-id="${p.id}" ${st.token ? '' : 'disabled'}>${sure ? t('adm.sure') : t('adm.new')}</button></li>`;
     })
     .join('');
 }
@@ -681,19 +688,19 @@ $('#pw-form').addEventListener('submit', async (ev) => {
   const f = ev.target;
   const msg = $('#pw-msg');
   const a = f.pw1.value;
-  if (a.length < 8) return void (msg.textContent = 'Use at least 8 characters.');
-  if (a !== f.pw2.value) return void (msg.textContent = "The two passwords don't match.");
-  if (!st.token) return void (msg.textContent = 'Editing is off right now.');
+  if (a.length < 8) return void (msg.textContent = t('pw.short'));
+  if (a !== f.pw2.value) return void (msg.textContent = t('pw.mismatch'));
+  if (!st.token) return void (msg.textContent = t('pw.off'));
   const me = st.s2.people.find((p) => p.id === st.user.id);
   let uk;
-  msg.textContent = 'Saving…';
+  msg.textContent = t('pw.saving');
   const ok = await persist(async () => {
     uk = await setPassword(me, a);
-  }, 'Password changed');
-  if (!ok) return void (msg.textContent = 'Could not save. Try again.');
+  }, t('status.pwChanged'));
+  if (!ok) return void (msg.textContent = t('pw.failed'));
   if (store.get('kks.user')) store.set('kks.user', JSON.stringify({ k: await S.exportKey(uk) }));
   f.reset();
-  msg.textContent = 'Password changed. Use it next time you log in.';
+  msg.textContent = t('pw.done');
 });
 
 for (const d of document.querySelectorAll('dialog')) {
@@ -715,10 +722,10 @@ function renderPot() {
   const each = money(Math.round(Math.abs(c.adjust) / d.people.length)); // equal share of the gap
   const pct = c.totalFine ? Math.min(100, (c.totalSpent / c.totalFine) * 100) : 0;
   $('#stats').innerHTML = `
-    <div class="tile"><span>Pot</span><b>${money(c.totalFine)}</b><small>${d.people.length} people's fines</small></div>
-    <div class="tile"><span>Spent</span><b>${money(c.totalSpent)}</b><small>${d.expenses.length} purchase${d.expenses.length === 1 ? '' : 's'}</small></div>
-    <div class="tile ${left < 0 ? 'neg' : 'accent'}"><span>${left < 0 ? 'Over by' : c.final ? (left ? 'Unspent' : 'Spot on') : 'Left'}</span><b>${money(left)}</b><small>${
-      left < 0 ? `${each} more each` : c.final ? (left ? `${each} less each` : 'cost = pot') : 'still to spend'
+    <div class="tile"><span>${t('pot.tPot')}</span><b>${money(c.totalFine)}</b><small>${t('pot.tPotSub', { n: d.people.length })}</small></div>
+    <div class="tile"><span>${t('pot.tSpent')}</span><b>${money(c.totalSpent)}</b><small>${t('pot.tPurchases', { n: d.expenses.length })}</small></div>
+    <div class="tile ${left < 0 ? 'neg' : 'accent'}"><span>${left < 0 ? t('pot.tOver') : c.final ? (left ? t('pot.tUnspent') : t('pot.tSpotOn')) : t('pot.tLeft')}</span><b>${money(left)}</b><small>${
+      left < 0 ? t('pot.tMoreEach', { e: each }) : c.final ? (left ? t('pot.tLessEach', { e: each }) : t('pot.tCostPot')) : t('pot.tToSpend')
     }</small></div>
     <div class="bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
 
@@ -726,22 +733,23 @@ function renderPot() {
   const potRows = c.rows
     .map((r) => {
       const bits = [];
-      if (r.paidIn) bits.push(`${money(r.paidIn)} ${r.isHolder ? 'in the pot' : `paid to ${esc(holderName)}`}`);
-      if (r.spent) bits.push(`${money(r.spent)} on food`);
-      if (r.share) bits.push(r.share > 0 ? `+${money(r.share)} extra cost` : `−${money(r.share)} unspent pot`);
-      if (!r.isHolder && r.sent) bits.push(`${money(r.sent)} settled`);
+      if (r.paidIn) bits.push(r.isHolder ? t('pot.inPot', { m: money(r.paidIn) }) : t('pot.paidTo', { m: money(r.paidIn), h: esc(holderName) }));
+      if (r.spent) bits.push(t('pot.onFood', { m: money(r.spent) }));
+      if (r.share) bits.push(r.share > 0 ? t('pot.extra', { m: money(r.share) }) : t('pot.unspentShare', { m: money(r.share) }));
+      if (!r.isHolder && r.sent) bits.push(t('pot.settled', { m: money(r.sent) }));
       let owes = `<span class="pill ok">✓</span>`;
       if (r.owes) owes = `<span class="amt owe">${money(r.owes)}</span>`;
-      else if (r.credit && !r.isHolder) owes = `<span class="amt get">+${money(r.credit)} back</span>`;
+      else if (r.credit && !r.isHolder) owes = `<span class="amt get">${t('pot.back', { m: money(r.credit) })}</span>`;
+      const tag = r.isHolder ? ` <span class="tag">${t('pot.holds')}</span>` : '';
       if (st.editingPot) {
         return `<tr data-id="${r.id}">
-          <td>${esc(r.name)}${r.isHolder ? ' <span class="tag">holds cash</span>' : ''}</td>
-          <td><input class="num" name="fine" inputmode="decimal" value="${r.fine / 100}" aria-label="Fine for ${esc(r.name)}"></td>
-          <td><input class="num" name="paidIn" inputmode="decimal" value="${r.paidIn / 100}" aria-label="Cash paid in by ${esc(r.name)}"></td>
+          <td>${esc(r.name)}${tag}</td>
+          <td><input class="num" name="fine" inputmode="decimal" value="${r.fine / 100}" aria-label="${esc(t('pot.fineFor', { name: r.name }))}"></td>
+          <td><input class="num" name="paidIn" inputmode="decimal" value="${r.paidIn / 100}" aria-label="${esc(t('pot.cashBy', { name: r.name }))}"></td>
         </tr>`;
       }
       return `<tr class="${r.id === st.me ? 'me' : ''}">
-        <td><div class="who">${esc(r.name)}${r.isHolder ? ' <span class="tag">holds cash</span>' : ''}</div>${bits.length ? `<div class="sub">${bits.join(' · ')}</div>` : ''}</td>
+        <td><div class="who">${esc(r.name)}${tag}</div>${bits.length ? `<div class="sub">${bits.join(' · ')}</div>` : ''}</td>
         <td class="num">${money(r.fine)}</td>
         <td class="num">${owes}</td>
       </tr>`;
@@ -749,21 +757,21 @@ function renderPot() {
     .join('');
   $('#pot').innerHTML = `
     <table class="grid">
-      <thead><tr><th>Who</th><th class="num">Fine</th><th class="num">${st.editingPot ? `Paid to ${esc(holderName)}` : 'Owes'}</th></tr></thead>
+      <thead><tr><th>${t('th.who')}</th><th class="num">${t('pot.thFine')}</th><th class="num">${st.editingPot ? t('pot.thPaidTo', { h: esc(holderName) }) : t('pot.thOwes')}</th></tr></thead>
       <tbody>${potRows}</tbody>
-      ${st.editingPot ? '' : `<tfoot><tr><td>Total</td><td class="num">${money(c.totalFine)}</td><td class="num">${money(c.totalOwed)}</td></tr></tfoot>`}
+      ${st.editingPot ? '' : `<tfoot><tr><td>${t('total')}</td><td class="num">${money(c.totalFine)}</td><td class="num">${money(c.totalOwed)}</td></tr></tfoot>`}
     </table>
     <div class="row-actions">
       ${st.editingPot
-        ? `<button class="btn" data-act="pot-save" ${disabled}>Save</button><button class="btn ghost" data-act="pot-cancel">Cancel</button>`
-        : `<button class="btn ghost small" data-act="pot-edit" ${disabled}>Edit fines</button>`}
+        ? `<button class="btn" data-act="pot-save" ${disabled}>${t('save')}</button><button class="btn ghost" data-act="pot-cancel">${t('cancel')}</button>`
+        : `<button class="btn ghost small" data-act="pot-edit" ${disabled}>${t('pot.editFines')}</button>`}
     </div>`;
 
   // 2. shopping
   const opts = (sel) =>
     d.people.map((p) => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const exps = [...d.expenses].sort((a, b) => b.at.localeCompare(a.at));
-  $('#shop-by').innerHTML = `<option value="" disabled ${st.me ? '' : 'selected'}>Who paid?</option>` + opts(st.me);
+  $('#shop-by').innerHTML = `<option value="" disabled ${st.me ? '' : 'selected'}>${t('shop.whoPaid')}</option>` + opts(st.me);
   $('#shop-form').querySelectorAll('input,select,button').forEach((el) => (el.disabled = ro));
   $('#shop-list').innerHTML = exps.length
     ? exps
@@ -771,38 +779,34 @@ function renderPot() {
           (e) => `<li>
           <div><div class="what">${esc(e.what)}</div><div class="sub">${esc(name[e.by] || '?')} · ${day(e.at)}</div></div>
           <span class="amt">${money(e.amount)}</span>
-          <button class="x ${st.confirm === e.id ? 'sure' : ''}" data-act="exp-del" data-id="${e.id}" ${disabled} aria-label="Delete">${st.confirm === e.id ? 'Delete?' : '×'}</button>
+          <button class="x ${st.confirm === e.id ? 'sure' : ''}" data-act="exp-del" data-id="${e.id}" ${disabled} aria-label="${t('ses.delete')}">${st.confirm === e.id ? t('ses.deleteQ') : '×'}</button>
         </li>`,
         )
         .join('')
-    : `<li class="empty">Nothing bought yet. Add the first item above.</li>`;
-  $('#shop-total').innerHTML = `${money(c.totalSpent)} spent · <b>${money(left)} ${left < 0 ? 'over' : c.final ? 'unspent' : 'left'}</b> of ${money(c.totalFine)}`;
+    : `<li class="empty">${t('shop.empty')}</li>`;
+  $('#shop-total').innerHTML = t('shop.total', { spent: money(c.totalSpent), rest: money(left), word: left < 0 ? t('shop.wOver') : c.final ? t('shop.wUnspent') : t('shop.wLeft'), pot: money(c.totalFine) });
   const doneBtn = $('#done-btn');
   doneBtn.disabled = ro;
   doneBtn.classList.toggle('sure', st.confirm === 'done');
   doneBtn.textContent =
-    st.confirm === 'done' ? 'Tap again to confirm' : d.done ? 'Reopen shopping' : 'Shopping done → final split';
-  $('#done-hint').textContent = d.done
-    ? 'Shopping is closed: section 3 shows the final transfers.'
-    : 'When all the food is bought, close shopping to get the final transfers.';
+    st.confirm === 'done' ? t('done.confirm') : d.done ? t('done.reopen') : t('done.close');
+  $('#done-hint').textContent = d.done ? t('done.hintClosed') : t('done.hintOpen');
 
   // 3. settle up
-  $('#settle-lead').textContent = c.final
-    ? 'Final transfers. After these, everyone has paid exactly their share. Tap “Mark paid” once the money is sent.'
-    : 'Who pays back the people who bought food. Tap “Mark paid” once the money is sent.';
+  $('#settle-lead').textContent = c.final ? t('settle.leadFinal') : t('settle.leadOpen');
 
   const tr = c.transfers;
   $('#transfers').innerHTML = tr.length
     ? tr
         .map(
-          (t) => `<li class="${t.from === st.me || t.to === st.me ? 'me' : ''}">
-          <div class="flow"><b>${esc(name[t.from])}</b><span class="arrow">pays</span><b>${esc(name[t.to])}</b></div>
-          <span class="amt">${money(t.amount)}</span>
-          <button class="btn small" data-act="pay" data-from="${t.from}" data-to="${t.to}" data-amount="${t.amount}" ${disabled}>Mark paid</button>
+          (x) => `<li class="${x.from === st.me || x.to === st.me ? 'me' : ''}">
+          <div class="flow"><b>${esc(name[x.from])}</b><span class="arrow">${t('settle.pays')}</span><b>${esc(name[x.to])}</b></div>
+          <span class="amt">${money(x.amount)}</span>
+          <button class="btn small" data-act="pay" data-from="${x.from}" data-to="${x.to}" data-amount="${x.amount}" ${disabled}>${t('settle.markPaid')}</button>
         </li>`,
         )
         .join('')
-    : `<li class="empty">Nobody needs paying back yet.</li>`;
+    : `<li class="empty">${t('settle.none')}</li>`;
 
   const notes = [];
   const h = c.rows.find((r) => r.isHolder);
@@ -810,50 +814,47 @@ function renderPot() {
   if (c.final) {
     notes.push(
       c.adjust < 0
-        ? `The dinner cost ${money(c.totalSpent)}, ${money(c.adjust)} under the ${money(c.totalFine)} pot, so everyone pays ${each} less than their fine.`
+        ? t('n.under', { cost: money(c.totalSpent), gap: money(c.adjust), pot: money(c.totalFine), each })
         : c.adjust > 0
-          ? `The dinner cost ${money(c.totalSpent)}, ${money(c.adjust)} over the ${money(c.totalFine)} pot, so everyone pays ${each} more than their fine.`
-          : `The dinner cost exactly the pot, so everyone pays exactly their fine.`,
+          ? t('n.over', { cost: money(c.totalSpent), gap: money(c.adjust), pot: money(c.totalFine), each })
+          : t('n.exact'),
     );
-    const out = tr.filter((t) => t.from === h?.id).reduce((s, t) => s + t.amount, 0);
+    const out = tr.filter((x) => x.from === h?.id).reduce((s, x) => s + x.amount, 0);
     if (h && h.cashNow)
       notes.push(
         out < h.cashNow
-          ? `${H} holds ${money(h.cashNow)} of pot cash. He keeps ${money(h.cashNow - out)}, which he is owed himself (${[
-              h.spent ? 'the food he bought' : '',
-              c.adjust < 0 ? 'his share of the unspent pot' : '',
-            ].filter(Boolean).join(' and ') || 'his own money back'})${out ? `, and hands out ${money(out)}` : ''}.`
-          : `${H} hands out the ${money(h.cashNow)} pot cash he holds${out > h.cashNow ? `, plus ${money(out - h.cashNow)} of his own` : ''}.`,
+          ? t('n.keeps', {
+              H,
+              cash: money(h.cashNow),
+              keep: money(h.cashNow - out),
+              why: [h.spent ? t('n.whyFood') : '', c.adjust < 0 ? t('n.whyUnspent') : ''].filter(Boolean).join(t('n.and')) || t('n.whyOwn'),
+              out: out ? money(out) : '',
+            })
+          : t('n.handsOut', { H, cash: money(h.cashNow), extra: out > h.cashNow ? money(out - h.cashNow) : '' }),
       );
     if (c.adjust % (100 * d.people.length))
-      notes.push(`The amounts have cents because ${money(c.adjust)} split between ${d.people.length} is ${each} each.`);
+      notes.push(t('n.cents', { gap: money(c.adjust), n: d.people.length, each }));
   } else {
     if (h && h.cashNow) {
       const avail = Math.max(0, -h.net); // pot cash left once he has paid himself back
       const keep = Math.max(0, h.cashNow - avail);
-      const kept = keep ? ` (${money(h.cashNow)} held, minus ${money(keep)} he keeps for the food he bought)` : '';
-      notes.push(
-        tr.length
-          ? `${H} pays first, from the ${money(avail)} pot cash he has${kept}. After that, whoever still owes the most pays.`
-          : `Nothing to pay yet. When someone buys food, ${H}'s ${money(avail)} pot cash${kept} pays them back first.`,
-      );
+      const kept = keep ? t('n.kept', { cash: money(h.cashNow), keep: money(keep) }) : '';
+      notes.push(tr.length ? t('n.paysFirst', { H, avail: money(avail), kept }) : t('n.nothingYet', { H, avail: money(avail), kept }));
     }
-    if (c.overspend)
-      notes.push(`Food is already ${money(c.overspend)} over the pot. The extra is split equally (${each} each) and is already included.`);
-    notes.push(`Once all the food is bought, press “Shopping done” in section 2. If the dinner cost less than the pot, everyone then pays the same amount less.`);
-    if (h && h.owes)
-      notes.push(`${H}'s own ${money(h.owes)} needs no transfer: he just adds it to the pot, then updates it in “Edit fines”.`);
+    if (c.overspend) notes.push(t('n.overspend', { over: money(c.overspend), each }));
+    notes.push(t('n.pressDone'));
+    if (h && h.owes) notes.push(t('n.holderOwes', { H, m: money(h.owes) }));
   }
   $('#settle-notes').innerHTML = notes.map((n) => `<p>${n}</p>`).join('');
 
   // Holder with cash shows what he holds; everyone else what they are owed / still owe.
   const shown = c.rows.map((r) => {
     // pot cash he can still hand out = cash held minus what he is owed himself (e.g. his own food)
-    if (r.isHolder && r.net <= 0 && !c.final) return { r, v: -r.net, cls: 'hold', label: `${money(r.net)} pot cash` };
-    if (r.isHolder && r.net < 0) return { r, v: r.net, cls: 'hold', label: `hands out ${money(r.net)}` };
-    if (r.net > 0) return { r, v: r.net, cls: 'get', label: `is owed ${money(r.net)}` };
-    if (r.net < 0) return { r, v: r.net, cls: 'owe', label: `owes ${money(r.net)}` };
-    return { r, v: 0, cls: '', label: 'square' };
+    if (r.isHolder && r.net <= 0 && !c.final) return { r, v: -r.net, cls: 'hold', label: t('bal.potCash', { m: money(r.net) }) };
+    if (r.isHolder && r.net < 0) return { r, v: r.net, cls: 'hold', label: t('bal.handsOut', { m: money(r.net) }) };
+    if (r.net > 0) return { r, v: r.net, cls: 'get', label: t('bal.isOwed', { m: money(r.net) }) };
+    if (r.net < 0) return { r, v: r.net, cls: 'owe', label: t('bal.owes', { m: money(r.net) }) };
+    return { r, v: 0, cls: '', label: t('bal.square') };
   });
   const maxAbs = Math.max(1, ...shown.map((s) => Math.abs(s.v)));
   $('#balances').innerHTML = shown
@@ -875,11 +876,11 @@ function renderPot() {
           (p) => `<li>
           <div><div class="what">${esc(name[p.from])} → ${esc(name[p.to])}</div><div class="sub">${day(p.at)}</div></div>
           <span class="amt">${money(p.amount)}</span>
-          <button class="x ${st.confirm === p.id ? 'sure' : ''}" data-act="pay-del" data-id="${p.id}" ${disabled} aria-label="Undo">${st.confirm === p.id ? 'Undo?' : '×'}</button>
+          <button class="x ${st.confirm === p.id ? 'sure' : ''}" data-act="pay-del" data-id="${p.id}" ${disabled} aria-label="${t('pay.undo')}">${st.confirm === p.id ? t('pay.undoQ') : '×'}</button>
         </li>`,
         )
         .join('')
-    : `<li class="empty">No payments recorded yet.</li>`;
+    : `<li class="empty">${t('pay.none')}</li>`;
   $('#pay-from').innerHTML = opts(st.me);
   $('#pay-to').innerHTML = opts(d.holder);
   $('#pay-form').querySelectorAll('input,select,button').forEach((el) => (el.disabled = ro));
@@ -913,17 +914,22 @@ document.addEventListener('click', async (ev) => {
     return $('#account').showModal();
   }
   if (act === 'focus') {
-    const t = K.tally(st.s2, K.localDate());
-    st.focus = Math.max(0, Math.min(st.s2.weeks - 1, (st.focus ?? t.current ?? 0) + Number(b.dataset.d)));
-    if (st.focus === t.current) st.focus = null;
+    const tl = K.tally(st.s2, K.localDate());
+    st.focus = Math.max(0, Math.min(st.s2.weeks - 1, (st.focus ?? tl.current ?? 0) + Number(b.dataset.d)));
+    if (st.focus === tl.current) st.focus = null;
+    return render();
+  }
+  if (act === 'lang') {
+    setLang(getLang() === 'es' ? 'en' : 'es');
+    $('#picker:not(.has) .ph') && ($('#picker .ph').innerHTML = pickerEmpty());
     return render();
   }
   if (act === 'copy') {
     try {
       await navigator.clipboard.writeText(b.dataset.text);
-      b.textContent = 'Copied';
+      b.textContent = t('adm.copied');
     } catch {
-      b.textContent = 'Select it by hand';
+      b.textContent = t('adm.copyFail');
     }
     return;
   }
@@ -950,7 +956,7 @@ document.addEventListener('click', async (ev) => {
     for (const tr of document.querySelectorAll('#pot tbody tr')) {
       const fine = parseMaybeZero(tr.querySelector('[name=fine]').value);
       const paidIn = parseMaybeZero(tr.querySelector('[name=paidIn]').value);
-      if (fine === null || paidIn === null) return setStatus('Check the amounts', 'bad');
+      if (fine === null || paidIn === null) return setStatus(t('status.checkAmounts'), 'bad');
       edits[tr.dataset.id] = { fine, paidIn };
     }
     st.editingPot = false;
@@ -958,16 +964,16 @@ document.addEventListener('click', async (ev) => {
   }
   if (act === 'exp-del') {
     if (!askConfirm(b.dataset.id)) return;
-    return save((d) => (d.expenses = d.expenses.filter((e) => e.id !== b.dataset.id)), 'Deleted');
+    return save((d) => (d.expenses = d.expenses.filter((e) => e.id !== b.dataset.id)), t('status.deleted'));
   }
   if (act === 'done-toggle') {
     if (!askConfirm('done')) return;
     const done = !st.data.done;
-    return save((d) => (d.done = done), done ? 'Final split ready' : 'Shopping reopened');
+    return save((d) => (d.done = done), done ? t('status.finalReady') : t('status.shopReopened'));
   }
   if (act === 'pay-del') {
     if (!askConfirm(b.dataset.id)) return;
-    return save((d) => (d.payments = d.payments.filter((p) => p.id !== b.dataset.id)), 'Undone');
+    return save((d) => (d.payments = d.payments.filter((p) => p.id !== b.dataset.id)), t('status.undone'));
   }
   if (act === 'pay') {
     const { from, to } = b.dataset;
@@ -979,21 +985,21 @@ document.addEventListener('click', async (ev) => {
         (p) => p.from === from && p.to === to && p.amount === amount && Date.parse(p.at) > recent,
       );
       if (!dup) d.payments.push({ id: S.uid(), from, to, amount, at: new Date().toISOString() });
-    }, 'Payment recorded');
+    }, t('status.paymentRecorded'));
   }
   if (act === 'ses-del') {
     const id = b.dataset.id;
     const x = st.s2?.sessions.find((s) => s.id === id);
     if (!x || !canDelete(x)) return;
     if (!askConfirm(id)) return;
-    return saveS2((d) => (d.sessions = d.sessions.filter((s) => s.id !== id || !canDelete(s))), 'Deleted');
+    return saveS2((d) => (d.sessions = d.sessions.filter((s) => s.id !== id || !canDelete(s))), t('status.deleted'));
   }
   if (act === 'reset') {
     const id = b.dataset.id;
     if (!askConfirm(`reset:${id}`)) return;
     const p = st.s2.people.find((x) => x.id === id);
     const pw = S.newPassword();
-    if (await persist(() => setPassword(p, pw), `New password for ${p.name}`)) st.newPw[id] = pw;
+    if (await persist(() => setPassword(p, pw), t('status.newPwFor', { name: p.name }))) st.newPw[id] = pw;
     return renderAccount();
   }
 });
@@ -1010,27 +1016,27 @@ $('#shop-form').addEventListener('submit', (ev) => {
   const by = f.by.value;
   const what = f.what.value.trim();
   const amount = parseEuros(f.amount.value);
-  if (!by || !what || amount === null) return setStatus(!by ? 'Pick who paid' : !what ? 'Say what it was' : 'Check the amount', 'bad');
+  if (!by || !what || amount === null) return setStatus(!by ? t('status.pickWhoPaid') : !what ? t('status.sayWhat') : t('status.checkAmount'), 'bad');
   f.what.value = '';
   f.amount.value = '';
-  save((d) => d.expenses.push({ id: S.uid(), by, what, amount, at: new Date().toISOString() }), 'Added');
+  save((d) => d.expenses.push({ id: S.uid(), by, what, amount, at: new Date().toISOString() }), t('status.added'));
 });
 
 $('#pay-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const f = ev.target;
   const amount = parseEuros(f.amount.value);
-  if (f.from.value === f.to.value || amount === null) return setStatus('Check the payment', 'bad');
+  if (f.from.value === f.to.value || amount === null) return setStatus(t('status.checkPayment'), 'bad');
   const p = { id: S.uid(), from: f.from.value, to: f.to.value, amount, at: new Date().toISOString() };
   f.amount.value = '';
-  save((d) => d.payments.push(p), 'Payment recorded');
+  save((d) => d.payments.push(p), t('status.paymentRecorded'));
 });
 
 $('#setup').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const tok = ev.target.token.value.trim();
   const msg = $('#setup-msg');
-  msg.textContent = 'Checking…';
+  msg.textContent = t('setup.checking');
   try {
     await S.loadData(st.key, tok); // can read
     let sha;
@@ -1046,18 +1052,20 @@ $('#setup').addEventListener('submit', async (ev) => {
     st.showSetup = false;
     ev.target.token.value = '';
     msg.textContent = '';
-    setStatus('Editing on', 'ok');
+    setStatus(t('status.editingOn'), 'ok');
     render();
   } catch (e) {
     msg.textContent =
       e.status === 403 || e.status === 404
-        ? 'That token cannot write to the kks-dinner repo. It needs Contents: Read and write on that repository.'
+        ? t('setup.noWrite')
         : e.status === 401
-          ? 'GitHub rejected that token.'
+          ? t('setup.rejected')
           : e.message;
   }
 });
 
+applyStatic();
+$('#picker .ph').innerHTML = pickerEmpty();
 tryRemembered().then((ok) => {
   if (!ok) {
     $('#gate').hidden = false;

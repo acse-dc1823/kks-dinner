@@ -2,7 +2,8 @@
 // opaque files on the `photos` branch. Re-encoding through a canvas also
 // drops the photo's metadata (GPS location included).
 
-import * as S from './store.js?v=6';
+import * as S from './store.js?v=7';
+import { t } from './i18n.js?v=7';
 
 const FULL = 1440; // longest side, px
 const THUMB = 240; // square thumbnail, px
@@ -45,13 +46,13 @@ async function open(file) {
   } catch {
     URL.revokeObjectURL(url);
   }
-  if (!(await isHeic(file))) throw new Error("This photo can't be read in this browser. Try a JPEG, PNG or a screenshot.");
+  if (!(await isHeic(file))) throw new Error(t('photo.unreadable'));
   try {
     const { heicTo } = await import('./vendor/heic-to-1.6.7.js');
     const bmp = await heicTo({ blob: file, type: 'bitmap' });
     return { src: bmp, w: bmp.width, h: bmp.height, done: () => bmp.close() };
   } catch {
-    throw new Error("This HEIC photo couldn't be converted here. Try it from your phone, or as a JPEG.");
+    throw new Error(t('photo.heicFailed'));
   }
 }
 
