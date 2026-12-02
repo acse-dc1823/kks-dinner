@@ -13,11 +13,12 @@ export const SPORTS = [
   { code: 4, name: 'Gym', icon: '🏋️' },
   { code: 5, name: 'Football', icon: '⚽' },
   { code: 6, name: 'Tennis/padel', icon: '🎾' },
-  { code: 7, name: 'Golf', icon: '⛳' },
+  { code: 7, name: 'Golf', icon: '⛳' }, // Season 1 only; no longer in the picker
   { code: 8, name: 'Mobility/yoga', icon: '🧘' },
   { code: 9, name: 'Other sport', icon: '🏅' },
+  { code: 10, name: 'Climbing', icon: '🧗' }, // Season 2 onwards
 ];
-export const sport = (code) => SPORTS.find((s) => s.code === Number(code)) || SPORTS[SPORTS.length - 1];
+export const sport = (code) => SPORTS.find((s) => s.code === Number(code)) || SPORTS.find((s) => s.code === 9);
 
 const DAY = 86_400_000;
 const pad = (n) => String(n).padStart(2, '0');
