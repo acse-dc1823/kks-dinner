@@ -207,11 +207,22 @@ table.weeks { border-collapse: separate; border-spacing: 3px; }
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); }
 .picker { position: relative; display: grid; place-items: center; min-height: 150px; border: 2px dashed var(--line); border-radius: 16px; background: var(--bg); cursor: pointer; overflow: hidden; text-align: center; color: var(--muted); margin-bottom: 16px; }
 .picker .ph b { display: block; font-size: 30px; font-weight: 400; }
-.picker.has { border-style: solid; }
-.picker.has .ph { display: none; }
-.picker img { display: block; width: 100%; max-height: 340px; object-fit: cover; }
+.picker .ph small { display: block; margin-top: 4px; font-size: 12px; }
 .picker.off { cursor: not-allowed; opacity: .55; }
-.picker:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+#photo-in:focus-visible + .picker, #photo-in:focus-visible ~ .shots .add { outline: 2px solid var(--ink); outline-offset: 2px; }
+.shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px; }
+.shot { position: relative; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: var(--line); }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shot-name { display: none; }
+.shot.nopv img { display: none; }
+.shot.nopv .shot-name { display: grid; align-content: center; justify-items: center; height: 100%; padding: 6px; font-size: 11px; text-align: center; overflow-wrap: anywhere; color: var(--muted); }
+.shot.nopv .shot-name b { font-size: 18px; color: var(--get); }
+.shot-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; font: 600 18px/1 var(--body); color: #fff; background: rgb(0 0 0 / .6); cursor: pointer; }
+.shot-x:disabled { opacity: .4; cursor: not-allowed; }
+.shot.add { display: grid; place-content: center; justify-items: center; border: 2px dashed var(--line); background: var(--bg); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.shot.add b { font-size: 26px; font-weight: 400; line-height: 1; }
+.shot.add.off { cursor: not-allowed; opacity: .55; }
+.shots-note { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
 .field-label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 16px; }
 .chip > span { display: block; padding: 8px 4px 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); text-align: center; font-size: 12.5px; font-weight: 600; cursor: pointer; line-height: 1.2; }
@@ -236,7 +247,9 @@ table.weeks { border-collapse: separate; border-spacing: 3px; }
 .thumb.icon { display: grid; place-items: center; font-size: 24px; }
 img.thumb:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: .45; } }
-.thumb-btn { padding: 0; border: 0; background: none; cursor: zoom-in; flex: none; border-radius: 10px; }
+.thumb-btn { position: relative; padding: 0; border: 0; background: none; cursor: zoom-in; flex: none; border-radius: 10px; }
+.thumb-btn .n { position: absolute; right: 3px; bottom: 3px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px 1px 4px; border-radius: 6px; background: rgb(0 0 0 / .62); color: #fff; font: 700 11px/16px var(--body); }
+.thumb-btn .n svg, .count svg { width: 10px; height: 10px; }
 
 /* feed */
 .feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
@@ -248,6 +261,12 @@ img.thumb:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite 
 .post-who .sub { font-size: 12.5px; }
 .post-img { display: block; width: 100%; padding: 0; border: 0; background: var(--line); cursor: zoom-in; }
 .post-img img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.gallery-wrap { position: relative; }
+.gallery { display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--bg); }
+.gallery::-webkit-scrollbar { display: none; }
+.gallery .post-img { flex: 0 0 84%; scroll-snap-align: start; }
+.gallery .post-img:last-child { scroll-snap-align: end; }
+.count { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font: 650 12px/18px var(--body); font-variant-numeric: tabular-nums; pointer-events: none; }
 img.big:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite alternate; }
 .post .note { margin: 0; padding: 8px 12px 10px; font-size: 14px; overflow-wrap: anywhere; }
 .del { flex: none; border: 0; background: none; color: var(--muted); font-size: 12.5px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
@@ -264,7 +283,15 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
 .dlg-head h2 { margin: 0; font-size: 20px; }
 .dlg h3:first-of-type { margin-top: 16px; }
 #viewer { width: min(920px, calc(100% - 16px)); background: #000; color: #fff; }
-#viewer img { display: block; width: 100%; max-height: 78dvh; min-height: 200px; object-fit: contain; background: #111; }
+.vwrap { position: relative; }
+.vstrip { display: flex; align-items: center; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; background: #111; }
+.vstrip::-webkit-scrollbar { display: none; }
+.vstrip img { flex: 0 0 100%; display: block; width: 100%; max-height: 78dvh; min-height: 200px; object-fit: contain; scroll-snap-align: center; }
+.vnav { position: absolute; top: 50%; translate: 0 -50%; width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0 0 3px; display: grid; place-items: center; font: 400 30px/1 var(--body); color: #fff; background: rgb(0 0 0 / .5); cursor: pointer; }
+.vnav.prev { left: 8px; }
+.vnav.next { right: 8px; }
+.vnav:disabled { opacity: 0; pointer-events: none; }
+#viewer-n { font-variant-numeric: tabular-nums; }
 #viewer-cap { padding: 10px 14px 12px; font-size: 14px; }
 #viewer .x { position: absolute; top: 8px; right: 8px; color: #fff; background: rgb(0 0 0 / .55); z-index: 1; }
 #account form .btn { width: 100%; }
@@ -353,11 +380,9 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
       <p class="lead" data-i18n="log.lead"></p>
       <p id="log-closed" class="closed" hidden></p>
       <form id="log-form">
-        <label id="picker" class="picker">
-          <input class="vh" type="file" name="photo" accept="image/*">
-          <span class="ph"></span>
-          <img id="preview" alt="" hidden>
-        </label>
+        <input id="photo-in" class="vh" type="file" name="photo" accept="image/*" multiple>
+        <label id="picker" class="picker" for="photo-in"><span class="ph"></span></label>
+        <div id="shots" class="shots" hidden></div>
         <span class="field-label" data-i18n="log.sport"></span>
         <div class="chips" role="radiogroup" data-i18n-aria="log.sport">
           <label class="chip"><input class="vh" type="radio" name="sport" value="1"><span><b>🏃</b><span data-i18n="sport.1"></span></span></label>
@@ -455,7 +480,11 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
 
 <dialog id="viewer">
   <button class="x" data-act="close" data-i18n-aria="close">×</button>
-  <img id="viewer-img" alt="">
+  <div class="vwrap">
+    <div id="viewer-strip" class="vstrip"></div>
+    <button class="vnav prev" data-act="vnav" data-d="-1" data-i18n-aria="viewer.prev" hidden>‹</button>
+    <button class="vnav next" data-act="vnav" data-d="1" data-i18n-aria="viewer.next" hidden>›</button>
+  </div>
   <div id="viewer-cap"></div>
 </dialog>
 
@@ -478,6 +507,6 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <p><button class="btn ghost" data-act="logout" data-i18n="logout"></button></p>
 </div></dialog>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

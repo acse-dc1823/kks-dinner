@@ -2,8 +2,8 @@
 // opaque files on the `photos` branch. Re-encoding through a canvas also
 // drops the photo's metadata (GPS location included).
 
-import * as S from './store.js?v=7';
-import { t } from './i18n.js?v=7';
+import * as S from './store.js?v=8';
+import { t } from './i18n.js?v=8';
 
 const FULL = 1440; // longest side, px
 const THUMB = 240; // square thumbnail, px
@@ -14,6 +14,14 @@ let ctx = null; // { gk, getToken }
 
 export const init = (gk, getToken) => (ctx = { gk, getToken });
 export const photoPath = (id, thumb = false) => `${S.CONF.photosDir}/${id}${thumb ? '.t' : ''}.bin`;
+
+// A session can carry several photos (`photos: n`; older ones only `photo: true`).
+// The first keeps the session's own id, so it is also what older copies of the
+// site show; the others are <id>-1, <id>-2... and have no thumbnail.
+export const MAX_PHOTOS = 4;
+export const photoCount = (x) => (x.photo ? Math.max(1, Number(x.photos) || 1) : 0);
+export const photoId = (id, i) => (i ? `${id}-${i}` : id);
+export const photoPaths = (x) => Array.from({ length: photoCount(x) }, (_, i) => photoPath(photoId(x.id, i)));
 export const cached = (path) => urls.get(path);
 
 function encode(img, w, h, sx, sy, sw, sh, quality) {
@@ -56,12 +64,13 @@ async function open(file) {
   }
 }
 
-export async function prepare(file) {
+export async function prepare(file, { thumb: withThumb = true } = {}) {
   const pic = await open(file);
   try {
     const { src, w: W, h: H } = pic;
     const k = Math.min(1, FULL / Math.max(W, H));
     const full = await encode(src, Math.round(W * k), Math.round(H * k), 0, 0, W, H, 0.8);
+    if (!withThumb) return { full };
     const side = Math.min(W, H);
     const thumb = await encode(src, THUMB, THUMB, (W - side) / 2, (H - side) / 2, side, side, 0.72);
     return { full, thumb };
@@ -73,6 +82,7 @@ export async function prepare(file) {
 export async function upload(gk, token, id, { full, thumb }) {
   // One after the other: two writes to the same branch at once would collide.
   for (const [blob, isThumb] of [[thumb, true], [full, false]]) {
+    if (!blob) continue;
     const path = photoPath(id, isThumb);
     const bytes = new Uint8Array(await blob.arrayBuffer());
     await S.putBytes(token, path, S.CONF.photosBranch, await S.sealBytes(gk, bytes), 'photo');

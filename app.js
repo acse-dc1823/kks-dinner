@@ -1,8 +1,8 @@
-import { compute, parseEuros } from './ledger.js?v=7';
-import * as S from './store.js?v=7';
-import * as K from './season.js?v=7';
-import * as P from './photos.js?v=7';
-import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=7';
+import { compute, parseEuros } from './ledger.js?v=8';
+import * as S from './store.js?v=8';
+import * as K from './season.js?v=8';
+import * as P from './photos.js?v=8';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=8';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
@@ -49,6 +49,7 @@ const st = {
   scrolled: {}, // week grids already scrolled to the current week
   newPw: {}, // passwords just reset by the admin, shown once
   feedLimit: 20, // posts shown in "Latest from everyone"
+  shots: [], // photos picked in the log form: [{ file, url }]
 };
 
 // ---------- login ----------
@@ -431,7 +432,22 @@ const isAdmin = () => Boolean(st.s2?.people.find((p) => p.id === st.user?.id)?.a
 const canDelete = (x) => Boolean(st.user) && (x.by === st.user.id || isAdmin());
 const lateDays = (x) => K.dayNum(K.localDate(new Date(x.at))) - K.dayNum(x.date);
 
-// A post in the "Latest from everyone" feed: who, what, when, the photo large.
+const photoIcon = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.5" y="0.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor"/><rect x="0.5" y="3.5" width="8" height="8" rx="1.5" fill="currentColor"/></svg>';
+
+// The photos of a post: one large, or several as cards you swipe through,
+// with the next one peeking in so it is clear there are more.
+function postPhotos(x) {
+  const paths = P.photoPaths(x);
+  const slide = (path, i) =>
+    `<button class="post-img" data-act="view" data-id="${x.id}" data-i="${i}" aria-label="${t('ses.open')}">${P.img(path, 'big')}</button>`;
+  if (paths.length < 2) return paths.map(slide).join('');
+  return `<div class="gallery-wrap">
+      <div class="gallery" data-id="${x.id}">${paths.map(slide).join('')}</div>
+      <span class="count" aria-label="${t('ses.photos', { n: paths.length })}">1/${paths.length}</span>
+    </div>`;
+}
+
+// A post in the "Latest from everyone" feed: who, what, when, the photos large.
 function feedPost(x) {
   const sp = K.sport(x.sport);
   const late = lateDays(x);
@@ -442,7 +458,7 @@ function feedPost(x) {
         <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}</div></div>
       ${canDelete(x) ? `<button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? t('ses.deleteQ') : t('ses.delete')}</button>` : ''}
     </header>
-    ${x.photo ? `<button class="post-img" data-act="view" data-id="${x.id}" aria-label="${t('ses.open')}">${P.img(P.photoPath(x.id), 'big')}</button>` : ''}
+    ${postPhotos(x)}
     ${x.note ? `<p class="note">${esc(x.note)}</p>` : ''}
   </article>`;
 }
@@ -451,8 +467,9 @@ function sessionItem(x, { who = true } = {}) {
   const sp = K.sport(x.sport);
   const late = lateDays(x);
   const mine = canDelete(x);
-  const pic = x.photo
-    ? `<button class="thumb-btn" data-act="view" data-id="${x.id}" aria-label="${t('ses.open')}">${P.img(P.photoPath(x.id, true))}</button>`
+  const n = P.photoCount(x);
+  const pic = n
+    ? `<button class="thumb-btn" data-act="view" data-id="${x.id}" aria-label="${t('ses.open')}">${P.img(P.photoPath(x.id, true))}${n > 1 ? `<span class="n" aria-label="${t('ses.photos', { n })}">${photoIcon}${n}</span>` : ''}</button>`
     : `<span class="thumb icon">${sp.icon}</span>`;
   return `<li class="${x.by === st.me ? 'me' : ''}">
     ${pic}
@@ -480,6 +497,7 @@ function renderLogView() {
   const open = Boolean(range && st.token);
   for (const el of f.querySelectorAll('input, textarea, button')) el.disabled = !open || st.busy;
   $('#picker').classList.toggle('off', !open);
+  $('#shots .add')?.classList.toggle('off', !open);
   const closed = $('#log-closed');
   closed.hidden = open;
   closed.textContent = !tl.started
@@ -503,9 +521,15 @@ function renderLogView() {
       : `<li class="empty">${t('mine.empty')}</li>`;
   }
   const latest = [...s.sessions].sort((a, b) => b.at.localeCompare(a.at));
+  const swiped = new Map([...document.querySelectorAll('#feed .gallery')].filter((g) => g.scrollLeft).map((g) => [g.dataset.id, g.scrollLeft]));
   $('#feed').innerHTML = latest.length
     ? latest.slice(0, st.feedLimit).map(feedPost).join('')
     : `<p class="feed-empty">${t('feed.empty')}</p>`;
+  for (const g of document.querySelectorAll('#feed .gallery')) {
+    if (!swiped.has(g.dataset.id)) continue;
+    g.scrollLeft = swiped.get(g.dataset.id);
+    galleryCount(g);
+  }
   $('#feed-more').hidden = latest.length <= st.feedLimit;
 }
 
@@ -515,36 +539,49 @@ function logMsg(text, kind = '') {
   el.dataset.kind = kind;
 }
 
-const pickerEmpty = () => `<b>📷</b><span data-i18n="log.addPhoto">${t('log.addPhoto')}</span>`;
+const pickerEmpty = () => `<b>📷</b><span>${t('log.addPhoto')}</span><small>${t('log.photosHint', { max: P.MAX_PHOTOS })}</small>`;
+
+// The photos picked so far, as small tiles with a remove button, plus a tile
+// to add more. Every pick adds to the list, so a photo taken with the camera
+// and a screenshot from the gallery can go in the same session.
+function renderShots() {
+  const n = st.shots.length;
+  $('#picker').hidden = n > 0;
+  $('#picker .ph').innerHTML = pickerEmpty();
+  const box = $('#shots');
+  box.hidden = n === 0;
+  const off = $('#log-form').photo.disabled;
+  box.innerHTML =
+    st.shots
+      .map(
+        (s, i) => `<div class="shot">
+        <img src="${s.url}" alt="" data-i="${i}">
+        <span class="shot-name"><b>✓</b>${esc(s.file.name || '')}<small>${t('picker.noPreview')}</small></span>
+        <button type="button" class="shot-x" data-act="shot-del" data-i="${i}" aria-label="${t('photo.remove')}" ${off ? 'disabled' : ''}>×</button>
+      </div>`,
+      )
+      .join('') +
+    (n < P.MAX_PHOTOS ? `<label class="shot add ${off ? 'off' : ''}" for="photo-in"><b>+</b><span>${t('log.morePhotos')}</span></label>` : '') +
+    `<p class="shots-note">${n > 1 ? t('log.oneSession', { n }) : t('log.photosHint', { max: P.MAX_PHOTOS })}</p>`;
+  // Browsers that can't show a HEIC still upload it (it gets converted), so
+  // show the file name instead of a broken preview.
+  for (const img of box.querySelectorAll('img')) img.onerror = () => img.parentElement.classList.add('nopv');
+}
 
 function clearPicker() {
-  const f = $('#log-form');
-  f.photo.value = '';
-  const pv = $('#preview');
-  if (pv.src) URL.revokeObjectURL(pv.src);
-  pv.removeAttribute('src');
-  pv.hidden = true;
-  $('#picker').classList.remove('has');
-  $('#picker .ph').innerHTML = pickerEmpty();
+  for (const s of st.shots) URL.revokeObjectURL(s.url);
+  st.shots = [];
+  $('#log-form').photo.value = '';
+  renderShots();
 }
 
 $('#log-form').photo.addEventListener('change', (ev) => {
-  const file = ev.target.files[0];
-  const pv = $('#preview');
-  if (pv.src) URL.revokeObjectURL(pv.src);
-  if (!file) return clearPicker();
-  // Browsers that can't show a HEIC still upload it (it gets converted), so
-  // show the file name instead of a broken preview.
-  pv.onerror = () => {
-    pv.hidden = true;
-    $('#picker').classList.remove('has');
-    $('#picker .ph').innerHTML = `<b>✓</b>${esc(file.name)}<br><small>${t('picker.noPreview')}</small>`;
-  };
-  $('#picker .ph').innerHTML = pickerEmpty();
-  pv.src = URL.createObjectURL(file);
-  pv.hidden = false;
-  $('#picker').classList.add('has');
-  logMsg('');
+  const files = [...ev.target.files];
+  ev.target.value = ''; // so picking the same photo again still fires
+  const room = P.MAX_PHOTOS - st.shots.length;
+  for (const file of files.slice(0, room)) st.shots.push({ file, url: URL.createObjectURL(file) });
+  logMsg(files.length > room ? t('log.tooMany', { max: P.MAX_PHOTOS }) : '', files.length > room ? 'bad' : '');
+  renderShots();
 });
 $('#log-form').date.addEventListener('input', renderLogHint);
 
@@ -552,13 +589,13 @@ $('#log-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (st.busy || !st.token || !st.s2) return;
   const f = ev.target;
-  const file = f.photo.files[0];
+  const files = st.shots.map((s) => s.file);
   const sport = Number(f.sport.value);
   const date = f.date.value;
   const note = f.note.value.trim();
   const range = logRange(st.s2, K.localDate());
   if (!range) return logMsg(t('log.isClosed'), 'bad');
-  if (!file) return logMsg(t('log.needPhoto'), 'bad');
+  if (!files.length) return logMsg(t('log.needPhoto'), 'bad');
   if (!sport) return logMsg(t('log.needSport'), 'bad');
   if (!date || date < range.min || date > range.max)
     return logMsg(t('log.pickDay', { a: dayLong(range.min), b: dayLong(range.max) }), 'bad');
@@ -567,25 +604,35 @@ $('#log-form').addEventListener('submit', async (ev) => {
   let ok = false;
   btn.textContent = t('log.uploading');
   btn.disabled = true;
+  const n = files.length;
+  const of = (i) => (n > 1 ? ` (${i + 1}/${n})` : '');
+  for (const b of $('#shots').querySelectorAll('button')) b.disabled = true;
   // Shrink (and convert a HEIC) first, so a photo that can't be read says so
-  // instead of looking like a connection problem.
-  logMsg(t('log.preparing'));
-  let pic;
-  try {
-    pic = await P.prepare(file);
-  } catch (e) {
-    btn.textContent = t('log.submit');
-    btn.disabled = false;
-    return logMsg(e.message, 'bad');
+  // instead of looking like a connection problem. Only the first photo needs
+  // a thumbnail: it is the one the lists show.
+  const pics = [];
+  for (const [i, file] of files.entries()) {
+    logMsg(t('log.preparing') + of(i));
+    try {
+      pics.push(await P.prepare(file, { thumb: i === 0 }));
+    } catch (e) {
+      btn.textContent = t('log.submit');
+      btn.disabled = false;
+      renderShots();
+      return logMsg(n > 1 ? `${t('log.photoN', { i: i + 1 })}: ${e.message}` : e.message, 'bad');
+    }
   }
   const done = await persist(async () => {
-    logMsg(t('log.encrypting'));
     const id = S.uid();
-    await P.upload(st.gk, st.token, id, pic);
+    for (const [i, pic] of pics.entries()) {
+      logMsg(t('log.encrypting') + of(i));
+      await P.upload(st.gk, st.token, P.photoId(id, i), pic);
+    }
     logMsg(t('log.saving'));
     const by = st.user.id;
     const at = new Date().toISOString();
-    st.s2 = (await S.mutateJSON(st.gk, st.token, S.CONF.s2Path, (d) => d.sessions.push({ id, by, sport, date, note, at, photo: true }))).data;
+    const entry = { id, by, sport, date, note, at, photo: true, ...(n > 1 ? { photos: n } : {}) };
+    st.s2 = (await S.mutateJSON(st.gk, st.token, S.CONF.s2Path, (d) => d.sessions.push(entry))).data;
     ok = true;
   }, t('status.logged'));
   btn.textContent = t('log.submit');
@@ -597,6 +644,7 @@ $('#log-form').addEventListener('submit', async (ev) => {
     logMsg(t('log.done', { w: w + 1, n, t: st.s2.target, ok: n >= st.s2.target ? ' ✓' : '' }), 'ok');
     render();
   } else if (!done) {
+    renderShots();
     logMsg(st.showSetup ? t('log.tokenExpired') : t('log.failed'), 'bad');
   }
 });
@@ -633,20 +681,79 @@ function renderSheet() {
     : `<li class="empty">${t('sheet.empty')}</li>`;
 }
 
-async function openViewer(id) {
+// Full-size photos of one session, side by side in a strip you swipe (or step
+// through with the arrows), opened at the photo that was tapped.
+async function openViewer(id, at = 0) {
   const x = st.s2?.sessions.find((s) => s.id === id);
   if (!x) return;
   const sp = K.sport(x.sport);
-  $('#viewer-cap').innerHTML = `${sp.icon} ${sportName(x.sport)} · ${esc(nameOf(x.by))} · ${dayLong(x.date)}${x.note ? ` · ${esc(x.note)}` : ''}`;
-  const img = $('#viewer-img');
-  img.src = P.cached(P.photoPath(id, true)) || '';
+  const paths = P.photoPaths(x);
+  $('#viewer-cap').innerHTML = `<span id="viewer-n"></span>${sp.icon} ${sportName(x.sport)} · ${esc(nameOf(x.by))} · ${dayLong(x.date)}${x.note ? ` · ${esc(x.note)}` : ''}`;
+  const strip = $('#viewer-strip');
+  strip.dataset.n = paths.length;
+  strip.innerHTML = paths.map(() => '<img alt="">').join('');
+  const imgs = [...strip.children];
+  imgs[0].src = P.cached(paths[0]) || P.cached(P.photoPath(id, true)) || '';
+  for (const b of $('#viewer').querySelectorAll('.vnav')) b.hidden = paths.length < 2;
   if (!$('#viewer').open) $('#viewer').showModal();
-  try {
-    img.src = await P.load(P.photoPath(id));
-  } catch {
-    $('#viewer-cap').textContent = t('viewer.failed');
+  strip.scrollLeft = Math.min(at, paths.length - 1) * strip.clientWidth;
+  viewerCount();
+  // The tapped photo first, then the others.
+  const order = paths.map((_, i) => i).sort((a, b) => (a === at ? -1 : b === at ? 1 : a - b));
+  for (const i of order) {
+    try {
+      imgs[i].src = await P.load(paths[i]);
+    } catch {
+      $('#viewer-cap').textContent = t('viewer.failed');
+    }
   }
 }
+
+function viewerCount() {
+  const strip = $('#viewer-strip');
+  const n = Number(strip.dataset.n);
+  const i = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
+  const el = $('#viewer-n');
+  if (el) el.textContent = n > 1 ? `${i + 1}/${n} · ` : '';
+  const [prev, next] = $('#viewer').querySelectorAll('.vnav');
+  prev.disabled = i <= 0;
+  next.disabled = i >= n - 1;
+}
+
+function viewerStep(d) {
+  const strip = $('#viewer-strip');
+  strip.scrollBy({ left: d * strip.clientWidth, behavior: 'smooth' });
+}
+
+// "2/3" on a feed gallery: the card whose left edge is nearest, or the last one
+// once the strip is scrolled to its end.
+function galleryCount(g) {
+  const slides = [...g.children];
+  const end = g.scrollLeft >= g.scrollWidth - g.clientWidth - 2;
+  let i = 0;
+  if (end) i = slides.length - 1;
+  else for (const [k, el] of slides.entries()) if (Math.abs(el.offsetLeft - g.offsetLeft - g.scrollLeft) < Math.abs(slides[i].offsetLeft - g.offsetLeft - g.scrollLeft)) i = k;
+  const c = g.parentElement.querySelector('.count');
+  if (c) c.textContent = `${i + 1}/${slides.length}`;
+}
+
+// Scroll events don't bubble, so listen while they go down instead.
+document.addEventListener(
+  'scroll',
+  (ev) => {
+    const el = ev.target;
+    if (!(el instanceof Element)) return;
+    if (el.id === 'viewer-strip') viewerCount();
+    else if (el.classList.contains('gallery')) galleryCount(el);
+  },
+  { capture: true, passive: true },
+);
+
+document.addEventListener('keydown', (ev) => {
+  if (!$('#viewer').open || !['ArrowLeft', 'ArrowRight'].includes(ev.key)) return;
+  ev.preventDefault();
+  viewerStep(ev.key === 'ArrowLeft' ? -1 : 1);
+});
 
 function renderAccount() {
   $('#acc-name').textContent = st.user.name;
@@ -907,7 +1014,14 @@ document.addEventListener('click', async (ev) => {
 
   // Actions that only look.
   if (act === 'sheet') return openSheet(b.dataset.season, b.dataset.id, Number(b.dataset.week));
-  if (act === 'view') return openViewer(b.dataset.id);
+  if (act === 'view') return openViewer(b.dataset.id, Number(b.dataset.i) || 0);
+  if (act === 'vnav') return viewerStep(Number(b.dataset.d));
+  if (act === 'shot-del') {
+    const [gone] = st.shots.splice(Number(b.dataset.i), 1);
+    if (gone) URL.revokeObjectURL(gone.url);
+    logMsg('');
+    return renderShots();
+  }
   if (act === 'close') return b.closest('dialog').close();
   if (act === 'account') {
     renderAccount();
@@ -921,7 +1035,7 @@ document.addEventListener('click', async (ev) => {
   }
   if (act === 'lang') {
     setLang(getLang() === 'es' ? 'en' : 'es');
-    $('#picker:not(.has) .ph') && ($('#picker .ph').innerHTML = pickerEmpty());
+    renderShots();
     return render();
   }
   if (act === 'copy') {
@@ -1065,7 +1179,7 @@ $('#setup').addEventListener('submit', async (ev) => {
 });
 
 applyStatic();
-$('#picker .ph').innerHTML = pickerEmpty();
+renderShots();
 tryRemembered().then((ok) => {
   if (!ok) {
     $('#gate').hidden = false;
