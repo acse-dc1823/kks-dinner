@@ -159,6 +159,11 @@ footer button { background: none; border: 0; color: var(--ink); text-decoration:
 nav.tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 8px 0 10px; margin: -6px 0 12px; background: var(--bg); }
 nav.tabs a { flex: 1; text-align: center; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 650; font-size: 14px; white-space: nowrap; }
 nav.tabs a[aria-current=page] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+/* Season 1 is history now: a small tab at the end, not a third of the bar. */
+nav.tabs a.minor { flex: 0 0 auto; padding-inline: 14px; color: var(--muted); font-weight: 600; font-size: 13px; }
+nav.tabs a.minor[aria-current=page] { color: var(--bg); }
+.tab-short { display: none; }
+@media (max-width: 560px) { .tab-long { display: none; } .tab-short { display: inline; } }
 .view-head { margin: 4px 2px 14px; }
 .view-head h2 { margin: 0; font-size: 22px; }
 .view-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
@@ -232,19 +237,26 @@ table.weeks { border-collapse: separate; border-spacing: 3px; }
 .chip input:disabled + span { opacity: .55; cursor: not-allowed; }
 .row2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
 .row2 label, .row2 > *, .dist-row > * { min-width: 0; }
-#log-form input[type=date], #log-form input[name=note], #log-form .dist-row input, #account form input { display: block; width: 100%; max-width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); min-width: 0; font-size: 16px; }
-#log-form input[type=date] { min-height: 44px; }
+.ses-form input[type=date], .ses-form input[name=note], .ses-form .dist-row input, #account form input { display: block; width: 100%; max-width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); min-width: 0; font-size: 16px; }
+.ses-form input[type=date] { min-height: 44px; }
 /* iPhone Safari gives date fields a width of their own that ignores the grid
    cell, so the day box ran into the note box. */
 @supports (-webkit-touch-callout: none) {
-  #log-form input[type=date] { -webkit-appearance: none; appearance: none; }
+  .ses-form input[type=date] { -webkit-appearance: none; appearance: none; }
 }
-#log-form input[type=date]::-webkit-date-and-time-value { text-align: left; }
+.ses-form input[type=date]::-webkit-date-and-time-value { text-align: left; }
 .dist-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-bottom: 14px; }
 .hm { display: flex; align-items: center; gap: 6px; }
 .hm span { color: var(--muted); font-size: 13px; }
-#log-form .hm input { flex: 1; text-align: center; padding-inline: 6px; }
+.ses-form .hm input { flex: 1; text-align: center; padding-inline: 6px; }
 .dist-hint { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--muted); }
+fieldset.time { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.time legend { padding: 0; }
+.post-acts { flex: none; display: flex; gap: 2px; }
+.x svg { width: 15px; height: 15px; vertical-align: -2px; }
+#edit-form .note-field { display: block; margin-bottom: 10px; }
+#edit-form .row-actions { margin-top: 14px; }
+#edit-msg { margin: 8px 0 0; min-height: 1.2em; font-size: 14px; color: var(--owe); }
 @media (max-width: 560px) {
   .row2 { grid-template-columns: 1fr; gap: 12px; }
   .dist-row { grid-template-columns: 1fr 1.25fr; }
@@ -374,7 +386,7 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   </header>
 
   <nav id="tabs" class="tabs" hidden>
-    <a href="#week" data-i18n="tab.week"></a><a href="#log" data-i18n="tab.log"></a><a href="#s1" data-i18n="tab.s1"></a>
+    <a href="#week" data-i18n="tab.week"></a><a href="#log" data-i18n="tab.log"></a><a href="#s1" class="minor" data-i18n-aria="tab.s1"><span class="tab-long" data-i18n="tab.s1"></span><span class="tab-short" data-i18n="tab.s1Short"></span></a>
   </nav>
 
   <div id="group-note" class="banner" hidden>
@@ -425,29 +437,13 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
       <h2 data-i18n="log.title"></h2>
       <p class="lead" data-i18n="log.lead"></p>
       <p id="log-closed" class="closed" hidden></p>
-      <form id="log-form">
+      <form id="log-form" class="ses-form">
         <input id="photo-in" class="vh" type="file" name="photo" accept="image/*" multiple>
         <label id="picker" class="picker" for="photo-in"><span class="ph"></span></label>
         <div id="shots" class="shots" hidden></div>
         <span class="field-label" data-i18n="log.sport"></span>
-        <div class="chips" role="radiogroup" data-i18n-aria="log.sport">
-          <label class="chip"><input class="vh" type="radio" name="sport" value="1"><span><b>🏃</b><span data-i18n="sport.1"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="2"><span><b>🚴</b><span data-i18n="sport.2"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="3"><span><b>🏊</b><span data-i18n="sport.3"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="4"><span><b>🏋️</b><span data-i18n="sport.4"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="5"><span><b>⚽</b><span data-i18n="sport.5"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="6"><span><b>🎾</b><span data-i18n="sport.6"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="10"><span><b>🧗</b><span data-i18n="sport.10"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="8"><span><b>🧘</b><span data-i18n="sport.8"></span></span></label>
-          <label class="chip"><input class="vh" type="radio" name="sport" value="9"><span><b>🏅</b><span data-i18n="sport.9"></span></span></label>
-        </div>
-        <div id="dist-row" class="dist-row" hidden>
-          <label><span class="field-label" id="dist-label"></span><input name="dist" inputmode="decimal" autocomplete="off" enterkeyhint="next"></label>
-          <div role="group" aria-labelledby="time-label"><span class="field-label" id="time-label" data-i18n="log.time"></span>
-            <div class="hm"><input name="h" inputmode="numeric" maxlength="2" placeholder="0" autocomplete="off" data-i18n-aria="log.hours"><span>h</span><input name="m" inputmode="numeric" maxlength="4" placeholder="45" autocomplete="off" data-i18n-aria="log.minutes"><span>min</span></div>
-          </div>
-          <p class="dist-hint" data-i18n="log.distHint"></p>
-        </div>
+        <div class="chips" role="radiogroup" data-i18n-aria="log.sport"></div>
+        <div class="dist-row" hidden></div>
         <div class="row2">
           <label><span class="field-label" data-i18n="log.day"></span><input type="date" name="date" required></label>
           <label><span class="field-label" data-i18n="log.note"></span><input name="note" maxlength="80" data-i18n-ph="log.notePh" autocomplete="off"></label>
@@ -531,6 +527,17 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <ul id="sheet-list" class="list ses"></ul>
 </div></dialog>
 
+<dialog id="edit"><form id="edit-form" class="dlg ses-form">
+  <div class="dlg-head"><div><h2 data-i18n="edit.title"></h2><div class="sub" id="edit-sub"></div></div><button type="button" class="x" data-act="close" data-i18n-aria="close">×</button></div>
+  <span class="field-label" data-i18n="log.sport"></span>
+  <div class="chips" role="radiogroup" data-i18n-aria="log.sport"></div>
+  <div class="dist-row" hidden></div>
+  <label class="note-field"><span class="field-label" data-i18n="log.note"></span><input name="note" maxlength="80" data-i18n-ph="log.notePh" autocomplete="off"></label>
+  <p class="sub" data-i18n="edit.lead"></p>
+  <div class="row-actions"><button type="button" class="btn ghost" data-act="close" data-i18n="cancel"></button><button class="btn" type="submit" data-i18n="save"></button></div>
+  <p id="edit-msg" role="status"></p>
+</form></dialog>
+
 <dialog id="viewer">
   <button class="x" data-act="close" data-i18n-aria="close">×</button>
   <div class="vwrap">
@@ -560,6 +567,6 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <p><button class="btn ghost" data-act="logout" data-i18n="logout"></button></p>
 </div></dialog>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

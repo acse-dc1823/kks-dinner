@@ -1,8 +1,8 @@
-import { compute, parseEuros } from './ledger.js?v=9';
-import * as S from './store.js?v=9';
-import * as K from './season.js?v=9';
-import * as P from './photos.js?v=9';
-import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=9';
+import { compute, parseEuros } from './ledger.js?v=10';
+import * as S from './store.js?v=10';
+import * as K from './season.js?v=10';
+import * as P from './photos.js?v=10';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=10';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
@@ -73,6 +73,7 @@ const st = {
   newPw: {}, // passwords just reset by the admin, shown once
   feedLimit: 20, // posts shown in "Latest from everyone"
   shots: [], // photos picked in the log form: [{ file, url }]
+  editing: null, // id of the session open in the edit dialog
 };
 
 // ---------- login ----------
@@ -513,6 +514,7 @@ const isAdmin = () => Boolean(st.s2?.people.find((p) => p.id === st.user?.id)?.a
 const canDelete = (x) => Boolean(st.user) && (x.by === st.user.id || isAdmin());
 const lateDays = (x) => K.dayNum(K.localDate(new Date(x.at))) - K.dayNum(x.date);
 
+const pencilIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.2 2.3a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3L5.6 12.9 2.5 13.5l.6-3.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const photoIcon = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.5" y="0.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor"/><rect x="0.5" y="3.5" width="8" height="8" rx="1.5" fill="currentColor"/></svg>';
 
 // The photos of a post: one large, or several as cards you swipe through,
@@ -539,7 +541,10 @@ function feedPost(x) {
       <div class="post-who"><b>${esc(nameOf(x.by))}</b> <span>${sp.icon} ${sportName(x.sport)}</span>
         ${m ? `<div class="metrics">${m}</div>` : ''}
         <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}</div></div>
-      ${canDelete(x) ? `<button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? t('ses.deleteQ') : t('ses.delete')}</button>` : ''}
+      ${canDelete(x) ? `<div class="post-acts">
+        <button class="del" data-act="ses-edit" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${t('ses.edit')}</button>
+        <button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? t('ses.deleteQ') : t('ses.delete')}</button>
+      </div>` : ''}
     </header>
     ${postPhotos(x)}
     ${x.note ? `<p class="note">${esc(x.note)}</p>` : ''}
@@ -559,6 +564,7 @@ function sessionItem(x, { who = true } = {}) {
     ${pic}
     <div><div class="what">${sp.icon} ${sportName(x.sport)}${who ? ` · ${esc(nameOf(x.by))}` : ''}</div>
       <div class="sub">${dayLong(x.date)}${m ? ` · <span class="metrics">${m}</span>` : ''}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></div>
+    ${mine ? `<button class="x" data-act="ses-edit" data-id="${x.id}" ${st.token ? '' : 'disabled'} aria-label="${t('ses.edit')}">${pencilIcon}</button>` : ''}
     ${mine ? `<button class="x ${st.confirm === x.id ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'} aria-label="${t('ses.delete')}">${st.confirm === x.id ? t('ses.deleteQ') : '×'}</button>` : ''}
   </li>`;
 }
@@ -669,19 +675,104 @@ $('#log-form').photo.addEventListener('change', (ev) => {
 });
 $('#log-form').date.addEventListener('input', renderLogHint);
 
+// ---------- the sport, distance and time fields ----------
+// Shared by the log form and the edit dialog. Texts carry data-i18n, so a
+// language switch updates them with the rest of the page.
+
+const PICKER = [1, 2, 3, 4, 5, 6, 10, 8, 9]; // Golf (7) is Season 1 only
+const chipsHTML = () =>
+  PICKER.map((c) => `<label class="chip"><input class="vh" type="radio" name="sport" value="${c}"><span><b>${K.sport(c).icon}</b><span data-i18n="sport.${c}"></span></span></label>`).join('');
+const distRowHTML = () => `
+  <label><span class="field-label dist-label"></span><input name="dist" inputmode="decimal" autocomplete="off" enterkeyhint="next"></label>
+  <fieldset class="time"><legend class="field-label" data-i18n="log.time"></legend>
+    <div class="hm"><input name="h" inputmode="numeric" maxlength="2" placeholder="0" autocomplete="off" data-i18n-aria="log.hours"><span>h</span><input name="m" inputmode="numeric" maxlength="4" placeholder="45" autocomplete="off" data-i18n-aria="log.minutes"><span>min</span></div>
+  </fieldset>
+  <p class="dist-hint" data-i18n="log.distHint"></p>`;
+const SES_FORMS = [$('#log-form'), $('#edit-form')];
+for (const f of SES_FORMS) {
+  $('.chips', f).innerHTML = chipsHTML();
+  $('.dist-row', f).innerHTML = distRowHTML();
+  f.addEventListener('change', (ev) => ev.target.name === 'sport' && syncDist(f));
+}
+
 // Running, cycling and swimming also ask for the distance and the time.
-let distUnit = null;
-function renderDistRow() {
-  const f = $('#log-form');
+function syncDist(f) {
   const d = K.distanceOf(f.sport.value || 0);
-  $('#dist-row').hidden = !d;
+  const row = $('.dist-row', f);
+  row.hidden = !d;
   if (!d) return;
-  if (distUnit && distUnit !== d.unit) f.dist.value = ''; // km typed for a run aren't metres for a swim
-  distUnit = d.unit;
-  $('#dist-label').textContent = t('log.dist', { u: d.unit });
+  if (f.dataset.unit && f.dataset.unit !== d.unit) f.dist.value = ''; // km typed for a run aren't metres for a swim
+  f.dataset.unit = d.unit;
+  $('.dist-label', row).textContent = t('log.dist', { u: d.unit });
   f.dist.placeholder = t(`log.distPh.${d.unit}`);
 }
-$('#log-form').addEventListener('change', (ev) => ev.target.name === 'sport' && renderDistRow());
+const syncAllDist = () => SES_FORMS.forEach(syncDist);
+
+// The distance and time a form holds, checked: { km, min } or { error }.
+function readDist(f, sport) {
+  const d = K.distanceOf(sport);
+  if (!d) return { km: null, min: null };
+  const km = K.parseDistance(f.dist.value, sport);
+  const min = K.parseTime(f.h.value, f.m.value);
+  if (Number.isNaN(km)) return { error: t('log.badDist', { u: d.unit }) };
+  if (Number.isNaN(min)) return { error: t('log.badTime') };
+  return { km, min };
+}
+
+// A stored distance as it would be typed: "7,5" (km) or "1500" (metres).
+const distInput = (km, code) =>
+  K.distanceOf(code)?.unit === 'm' ? String(Math.round(km * 1000)) : String(km).replace('.', getLang() === 'es' ? ',' : '.');
+
+// ---------- editing a logged session ----------
+// The sport, distance, time and note can change; the day and the photos can't,
+// since the day decides the week and how late it was logged.
+
+function openEdit(id) {
+  const x = st.s2?.sessions.find((s) => s.id === id);
+  if (!x || !canDelete(x)) return;
+  st.editing = id;
+  const f = $('#edit-form');
+  f.reset();
+  const code = K.sport(x.sport).code;
+  const radio = f.querySelector(`input[name=sport][value="${code}"]`);
+  if (radio) radio.checked = true;
+  f.dataset.unit = K.distanceOf(code)?.unit || '';
+  f.dist.value = x.km > 0 ? distInput(x.km, code) : '';
+  f.h.value = x.min > 0 ? Math.floor(x.min / 60) || '' : '';
+  f.m.value = x.min > 0 ? x.min % 60 || '' : '';
+  f.note.value = x.note || '';
+  $('#edit-sub').textContent = `${x.by === st.user.id ? '' : `${nameOf(x.by)} · `}${dayLong(x.date)}`;
+  $('#edit-msg').textContent = '';
+  syncDist(f);
+  $('#edit').showModal();
+}
+
+$('#edit-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  const id = st.editing;
+  const x = st.s2?.sessions.find((s) => s.id === id);
+  if (st.busy || !st.token || !x || !canDelete(x)) return;
+  const msg = (text) => ($('#edit-msg').textContent = text);
+  const sport = Number(f.sport.value);
+  if (!PICKER.includes(sport)) return msg(t('log.needSport'));
+  const { km, min, error } = readDist(f, sport);
+  if (error) return msg(error);
+  const note = f.note.value.trim();
+  msg('');
+  const ok = await saveS2((d) => {
+    const s = d.sessions.find((s) => s.id === id);
+    if (!s || !canDelete(s)) return;
+    Object.assign(s, { sport, note });
+    if (km) s.km = km;
+    else delete s.km;
+    if (min) s.min = min;
+    else delete s.min;
+  }, t('status.saved'));
+  if (ok) $('#edit').close();
+  else msg(st.showSetup ? t('log.tokenExpired') : t('edit.failed'));
+});
+$('#edit').addEventListener('close', () => (st.editing = null));
 
 $('#log-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
@@ -695,11 +786,8 @@ $('#log-form').addEventListener('submit', async (ev) => {
   if (!range) return logMsg(t('log.isClosed'), 'bad');
   if (!files.length) return logMsg(t('log.needPhoto'), 'bad');
   if (!sport) return logMsg(t('log.needSport'), 'bad');
-  const dist = K.distanceOf(sport);
-  const km = dist ? K.parseDistance(f.dist.value, sport) : null;
-  const min = dist ? K.parseTime(f.h.value, f.m.value) : null;
-  if (Number.isNaN(km)) return logMsg(t('log.badDist', { u: dist.unit }), 'bad');
-  if (Number.isNaN(min)) return logMsg(t('log.badTime'), 'bad');
+  const { km, min, error } = readDist(f, sport);
+  if (error) return logMsg(error, 'bad');
   if (!date || date < range.min || date > range.max)
     return logMsg(t('log.pickDay', { a: dayLong(range.min), b: dayLong(range.max) }), 'bad');
 
@@ -744,7 +832,7 @@ $('#log-form').addEventListener('submit', async (ev) => {
     const n = st.s2.sessions.filter((x) => x.by === st.user.id && K.weekOf(st.s2, x.date) === w).length;
     f.reset();
     clearPicker();
-    renderDistRow();
+    syncDist(f);
     logMsg(t('log.done', { w: w + 1, n, t: st.s2.target, ok: n >= st.s2.target ? ' ✓' : '' }), 'ok');
     render();
   } else if (!done) {
@@ -1120,6 +1208,7 @@ document.addEventListener('click', async (ev) => {
   // Actions that only look.
   if (act === 'sheet') return openSheet(b.dataset.season, b.dataset.id, Number(b.dataset.week));
   if (act === 'view') return openViewer(b.dataset.id, Number(b.dataset.i) || 0);
+  if (act === 'ses-edit') return openEdit(b.dataset.id);
   if (act === 'vnav') return viewerStep(Number(b.dataset.d));
   if (act === 'shot-del') {
     const [gone] = st.shots.splice(Number(b.dataset.i), 1);
@@ -1141,7 +1230,7 @@ document.addEventListener('click', async (ev) => {
   if (act === 'lang') {
     setLang(getLang() === 'es' ? 'en' : 'es');
     renderShots();
-    renderDistRow();
+    syncAllDist();
     return render();
   }
   if (act === 'copy') {
@@ -1286,7 +1375,7 @@ $('#setup').addEventListener('submit', async (ev) => {
 
 applyStatic();
 renderShots();
-renderDistRow();
+syncAllDist();
 tryRemembered().then((ok) => {
   if (!ok) {
     $('#gate').hidden = false;
