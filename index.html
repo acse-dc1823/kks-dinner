@@ -231,9 +231,24 @@ table.weeks { border-collapse: separate; border-spacing: 3px; }
 .chip input:focus-visible + span { outline: 2px solid var(--ink); }
 .chip input:disabled + span { opacity: .55; cursor: not-allowed; }
 .row2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
-.row2 label { min-width: 0; }
-#log-form input[type=date], #log-form input[name=note], #account form input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); min-width: 0; font-size: 16px; }
+.row2 label, .row2 > *, .dist-row > * { min-width: 0; }
+#log-form input[type=date], #log-form input[name=note], #log-form .dist-row input, #account form input { display: block; width: 100%; max-width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); min-width: 0; font-size: 16px; }
 #log-form input[type=date] { min-height: 44px; }
+/* iPhone Safari gives date fields a width of their own that ignores the grid
+   cell, so the day box ran into the note box. */
+@supports (-webkit-touch-callout: none) {
+  #log-form input[type=date] { -webkit-appearance: none; appearance: none; }
+}
+#log-form input[type=date]::-webkit-date-and-time-value { text-align: left; }
+.dist-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-bottom: 14px; }
+.hm { display: flex; align-items: center; gap: 6px; }
+.hm span { color: var(--muted); font-size: 13px; }
+#log-form .hm input { flex: 1; text-align: center; padding-inline: 6px; }
+.dist-hint { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--muted); }
+@media (max-width: 560px) {
+  .row2 { grid-template-columns: 1fr; gap: 12px; }
+  .dist-row { grid-template-columns: 1fr 1.25fr; }
+}
 #log-hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 14px; min-height: 1.2em; }
 #log-btn { width: 100%; padding: 13px 16px; }
 #log-msg { margin: 10px 0 0; font-size: 14px; min-height: 1.3em; color: var(--muted); }
@@ -269,6 +284,28 @@ img.thumb:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite 
 .count { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font: 650 12px/18px var(--body); font-variant-numeric: tabular-nums; pointer-events: none; }
 img.big:not(.ready):not(.broken) { animation: pulse 1.1s ease-in-out infinite alternate; }
 .post .note { margin: 0; padding: 8px 12px 10px; font-size: 14px; overflow-wrap: anywhere; }
+.metrics { font-weight: 650; font-variant-numeric: tabular-nums; }
+.post-who .metrics { font-size: 13px; margin-top: 1px; }
+
+/* season stats */
+ol.rank { list-style: none; margin: 0; padding: 0; }
+.rank li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; padding: 9px 4px; border-top: 1px solid var(--line); }
+.rank li.me { background: var(--me); border-radius: 10px; }
+.rank .pos { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--line); font: 800 13px/1 var(--display); font-variant-numeric: tabular-nums; }
+.rank li.first .pos { background: var(--accent); color: var(--accent-ink); }
+.rank .rk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rank .rk-top .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank .rk-top b { font: 800 18px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.rk-bar { display: block; height: 6px; margin: 5px 0 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; border-radius: 99px; background: var(--ink); }
+.rk-sports { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rk-sports span { white-space: nowrap; }
+.stats-empty { color: var(--muted); text-align: center; padding: 14px 0; margin: 0; }
+.rank li.stats-empty { display: block; border: 0; }
+.dist-block { margin-top: 12px; }
+.dist-block h4 { margin: 0 0 6px; font-size: 14.5px; display: flex; justify-content: space-between; gap: 10px; }
+.dist-block h4 small { font-weight: 500; color: var(--muted); font-size: 13px; }
+#dist-stats > .sub { margin: 0 0 4px; }
 .del { flex: none; border: 0; background: none; color: var(--muted); font-size: 12.5px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
 .del.sure { background: var(--owe-bg); color: var(--owe); font-weight: 650; }
 .del:disabled { opacity: .45; cursor: not-allowed; }
@@ -372,6 +409,15 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
       <p class="lead" data-i18n="fines.lead"></p>
       <div id="s2-fines"></div>
     </section>
+    <section class="card">
+      <h2 data-i18n="stats.title"></h2>
+      <p class="lead" data-i18n="stats.lead"></p>
+      <ol id="rank" class="rank"></ol>
+      <h3 data-i18n="stats.bySport"></h3>
+      <div id="by-sport"></div>
+      <h3 data-i18n="stats.dist"></h3>
+      <div id="dist-stats"></div>
+    </section>
   </div>
 
   <div id="view-log" class="view" hidden>
@@ -394,6 +440,13 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
           <label class="chip"><input class="vh" type="radio" name="sport" value="10"><span><b>🧗</b><span data-i18n="sport.10"></span></span></label>
           <label class="chip"><input class="vh" type="radio" name="sport" value="8"><span><b>🧘</b><span data-i18n="sport.8"></span></span></label>
           <label class="chip"><input class="vh" type="radio" name="sport" value="9"><span><b>🏅</b><span data-i18n="sport.9"></span></span></label>
+        </div>
+        <div id="dist-row" class="dist-row" hidden>
+          <label><span class="field-label" id="dist-label"></span><input name="dist" inputmode="decimal" autocomplete="off" enterkeyhint="next"></label>
+          <div role="group" aria-labelledby="time-label"><span class="field-label" id="time-label" data-i18n="log.time"></span>
+            <div class="hm"><input name="h" inputmode="numeric" maxlength="2" placeholder="0" autocomplete="off" data-i18n-aria="log.hours"><span>h</span><input name="m" inputmode="numeric" maxlength="4" placeholder="45" autocomplete="off" data-i18n-aria="log.minutes"><span>min</span></div>
+          </div>
+          <p class="dist-hint" data-i18n="log.distHint"></p>
         </div>
         <div class="row2">
           <label><span class="field-label" data-i18n="log.day"></span><input type="date" name="date" required></label>
@@ -507,6 +560,6 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <p><button class="btn ghost" data-act="logout" data-i18n="logout"></button></p>
 </div></dialog>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

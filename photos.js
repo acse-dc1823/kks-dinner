@@ -2,8 +2,8 @@
 // opaque files on the `photos` branch. Re-encoding through a canvas also
 // drops the photo's metadata (GPS location included).
 
-import * as S from './store.js?v=8';
-import { t } from './i18n.js?v=8';
+import * as S from './store.js?v=9';
+import { t } from './i18n.js?v=9';
 
 const FULL = 1440; // longest side, px
 const THUMB = 240; // square thumbnail, px

@@ -1,8 +1,8 @@
-import { compute, parseEuros } from './ledger.js?v=8';
-import * as S from './store.js?v=8';
-import * as K from './season.js?v=8';
-import * as P from './photos.js?v=8';
-import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=8';
+import { compute, parseEuros } from './ledger.js?v=9';
+import * as S from './store.js?v=9';
+import * as K from './season.js?v=9';
+import * as P from './photos.js?v=9';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=9';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
@@ -21,6 +21,29 @@ const dayLong = (date) => noon(date).toLocaleDateString(locale(), { weekday: 'sh
 const span = (a, b) =>
   noon(a).getMonth() === noon(b).getMonth() ? `${noon(a).getDate()}–${dayShort(b)}` : `${dayShort(a)} – ${dayShort(b)}`;
 const sportName = (code) => t(`sport.${K.sport(code).code}`);
+
+// Distance, time and pace. Swimming shows metres until 10 km.
+const num = (n, digits = 2) => n.toLocaleString(locale(), { maximumFractionDigits: digits });
+const two = (n) => String(n).padStart(2, '0');
+const fmtDist = (km, code) =>
+  K.distanceOf(code)?.unit === 'm' && km < 10 ? `${num(Math.round(km * 1000), 0)} m` : `${num(km, km >= 100 ? 0 : km >= 10 ? 1 : 2)} km`;
+const fmtTime = (min) => {
+  const m = Math.round(min);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${two(m % 60)}` : ''}`;
+};
+// Running: min/km. Swimming: min/100 m. Cycling: average km/h.
+const fmtPace = (km, min, code) => {
+  if (!(km > 0 && min > 0)) return '';
+  const c = K.sport(code).code;
+  if (c === 2) return `${num(km / (min / 60), 1)} km/h`;
+  const s = Math.round((min * 60) / (c === 3 ? km * 10 : km));
+  return `${Math.floor(s / 60)}:${two(s % 60)} /${c === 3 ? '100 m' : 'km'}`;
+};
+// "7 km · 35 min · 5:00 /km" for one session, or '' when it has none of these.
+const metrics = (x) =>
+  K.distanceOf(x.sport)
+    ? [x.km > 0 && fmtDist(x.km, x.sport), x.min > 0 && fmtTime(x.min), fmtPace(x.km, x.min, x.sport)].filter(Boolean).join(' · ')
+    : '';
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
@@ -412,6 +435,64 @@ function renderWeek() {
 
   if (!$('#view-week').hidden) setGrid($('#s2-grid'), gridHTML(s, tl, 's2'), 's2');
   $('#s2-fines').innerHTML = finesHTML(tl);
+  renderStats(s);
+}
+
+// ---------- season 2: leaderboard and stats ----------
+
+function renderStats(s) {
+  const x = K.stats(s);
+  const max = Math.max(1, ...x.ranked.map((p) => p.total));
+  const icon = (code, n) => `<span title="${esc(sportName(code))}">${K.sport(code).icon} ${n}</span>`;
+  $('#rank').innerHTML = x.total
+    ? x.ranked
+        .map((p) => {
+          const sports = Object.entries(p.bySport)
+            .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+            .map(([code, n]) => icon(code, n))
+            .join(' · ');
+          return `<li class="${p.id === st.me ? 'me' : ''} ${p.rank === 1 ? 'first' : ''}">
+            <span class="pos">${p.rank}</span>
+            <div><div class="rk-top"><span class="who">${esc(p.name)}</span><b>${p.total}</b></div>
+              <span class="rk-bar"><i style="width:${(p.total / max) * 100}%"></i></span>
+              ${sports ? `<div class="rk-sports">${sports}</div>` : ''}</div>
+          </li>`;
+        })
+        .join('')
+    : `<li class="stats-empty">${t('stats.empty')}</li>`;
+
+  const leaders = (ids) => (ids.length > 3 ? `${ids.slice(0, 3).map(nameOf).map(esc).join(', ')} +${ids.length - 3}` : ids.map(nameOf).map(esc).join(', '));
+  $('#by-sport').innerHTML = x.bySport.length
+    ? `<table class="grid">
+        <thead><tr><th>${t('th.sport')}</th><th class="num">${t('th.sessions')}</th><th>${t('th.most')}</th></tr></thead>
+        <tbody>${x.bySport
+          .map((r) => `<tr><td>${K.sport(r.code).icon} ${sportName(r.code)}</td><td class="num">${r.n}</td><td>${leaders(r.leaders)} <span class="sub">(${r.top})</span></td></tr>`)
+          .join('')}</tbody>
+      </table>`
+    : `<p class="stats-empty">${t('stats.empty')}</p>`;
+
+  const any = x.distance.some((d) => d.km || d.min);
+  $('#dist-stats').innerHTML = any
+    ? `<p class="sub">${t('stats.distLead')}</p>` + x.distance.map(distBlock).join('')
+    : `<p class="stats-empty">${t('stats.distEmpty')}</p>`;
+}
+
+// One distance sport: everyone who did it, most km first.
+function distBlock(d) {
+  const dash = '<span class="sub">–</span>';
+  const cells = (r) =>
+    `<td class="num">${r.km ? fmtDist(r.km, d.code) : dash}</td><td class="num">${r.min ? fmtTime(r.min) : dash}</td><td class="num">${fmtPace(r.paceKm, r.paceMin, d.code) || dash}</td>`;
+  const rows = d.rows
+    .map((r) => `<tr class="${r.id === st.me ? 'me' : ''}"><td><div class="who">${esc(r.name)}</div><div class="sub">${t('stats.sessions', { n: r.n })}</div></td>${cells(r)}</tr>`)
+    .join('');
+  return `<div class="dist-block">
+    <h4><span>${K.sport(d.code).icon} ${sportName(d.code)}</span><small>${t('stats.sessions', { n: d.n })}</small></h4>
+    <table class="grid">
+      <thead><tr><th>${t('th.who')}</th><th class="num">${t('th.dist')}</th><th class="num">${t('th.time')}</th><th class="num">${d.code === 2 ? t('th.speed') : t('th.pace')}</th></tr></thead>
+      <tbody>${rows}</tbody>
+      ${d.rows.length > 1 ? `<tfoot><tr><td>${t('total')}</td>${cells(d)}</tr></tfoot>` : ''}
+    </table>
+  </div>`;
 }
 
 // ---------- season 2: log a session ----------
@@ -452,9 +533,11 @@ function feedPost(x) {
   const sp = K.sport(x.sport);
   const late = lateDays(x);
   const sure = st.confirm === x.id;
+  const m = metrics(x);
   return `<article class="post ${x.by === st.me ? 'me' : ''}">
     <header>
       <div class="post-who"><b>${esc(nameOf(x.by))}</b> <span>${sp.icon} ${sportName(x.sport)}</span>
+        ${m ? `<div class="metrics">${m}</div>` : ''}
         <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}</div></div>
       ${canDelete(x) ? `<button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? t('ses.deleteQ') : t('ses.delete')}</button>` : ''}
     </header>
@@ -467,6 +550,7 @@ function sessionItem(x, { who = true } = {}) {
   const sp = K.sport(x.sport);
   const late = lateDays(x);
   const mine = canDelete(x);
+  const m = metrics(x);
   const n = P.photoCount(x);
   const pic = n
     ? `<button class="thumb-btn" data-act="view" data-id="${x.id}" aria-label="${t('ses.open')}">${P.img(P.photoPath(x.id, true))}${n > 1 ? `<span class="n" aria-label="${t('ses.photos', { n })}">${photoIcon}${n}</span>` : ''}</button>`
@@ -474,7 +558,7 @@ function sessionItem(x, { who = true } = {}) {
   return `<li class="${x.by === st.me ? 'me' : ''}">
     ${pic}
     <div><div class="what">${sp.icon} ${sportName(x.sport)}${who ? ` · ${esc(nameOf(x.by))}` : ''}</div>
-      <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></div>
+      <div class="sub">${dayLong(x.date)}${m ? ` · <span class="metrics">${m}</span>` : ''}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></div>
     ${mine ? `<button class="x ${st.confirm === x.id ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'} aria-label="${t('ses.delete')}">${st.confirm === x.id ? t('ses.deleteQ') : '×'}</button>` : ''}
   </li>`;
 }
@@ -585,6 +669,20 @@ $('#log-form').photo.addEventListener('change', (ev) => {
 });
 $('#log-form').date.addEventListener('input', renderLogHint);
 
+// Running, cycling and swimming also ask for the distance and the time.
+let distUnit = null;
+function renderDistRow() {
+  const f = $('#log-form');
+  const d = K.distanceOf(f.sport.value || 0);
+  $('#dist-row').hidden = !d;
+  if (!d) return;
+  if (distUnit && distUnit !== d.unit) f.dist.value = ''; // km typed for a run aren't metres for a swim
+  distUnit = d.unit;
+  $('#dist-label').textContent = t('log.dist', { u: d.unit });
+  f.dist.placeholder = t(`log.distPh.${d.unit}`);
+}
+$('#log-form').addEventListener('change', (ev) => ev.target.name === 'sport' && renderDistRow());
+
 $('#log-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (st.busy || !st.token || !st.s2) return;
@@ -597,6 +695,11 @@ $('#log-form').addEventListener('submit', async (ev) => {
   if (!range) return logMsg(t('log.isClosed'), 'bad');
   if (!files.length) return logMsg(t('log.needPhoto'), 'bad');
   if (!sport) return logMsg(t('log.needSport'), 'bad');
+  const dist = K.distanceOf(sport);
+  const km = dist ? K.parseDistance(f.dist.value, sport) : null;
+  const min = dist ? K.parseTime(f.h.value, f.m.value) : null;
+  if (Number.isNaN(km)) return logMsg(t('log.badDist', { u: dist.unit }), 'bad');
+  if (Number.isNaN(min)) return logMsg(t('log.badTime'), 'bad');
   if (!date || date < range.min || date > range.max)
     return logMsg(t('log.pickDay', { a: dayLong(range.min), b: dayLong(range.max) }), 'bad');
 
@@ -631,7 +734,7 @@ $('#log-form').addEventListener('submit', async (ev) => {
     logMsg(t('log.saving'));
     const by = st.user.id;
     const at = new Date().toISOString();
-    const entry = { id, by, sport, date, note, at, photo: true, ...(n > 1 ? { photos: n } : {}) };
+    const entry = { id, by, sport, date, note, at, photo: true, ...(n > 1 ? { photos: n } : {}), ...(km ? { km } : {}), ...(min ? { min } : {}) };
     st.s2 = (await S.mutateJSON(st.gk, st.token, S.CONF.s2Path, (d) => d.sessions.push(entry))).data;
     ok = true;
   }, t('status.logged'));
@@ -641,6 +744,7 @@ $('#log-form').addEventListener('submit', async (ev) => {
     const n = st.s2.sessions.filter((x) => x.by === st.user.id && K.weekOf(st.s2, x.date) === w).length;
     f.reset();
     clearPicker();
+    renderDistRow();
     logMsg(t('log.done', { w: w + 1, n, t: st.s2.target, ok: n >= st.s2.target ? ' ✓' : '' }), 'ok');
     render();
   } else if (!done) {
@@ -688,7 +792,8 @@ async function openViewer(id, at = 0) {
   if (!x) return;
   const sp = K.sport(x.sport);
   const paths = P.photoPaths(x);
-  $('#viewer-cap').innerHTML = `<span id="viewer-n"></span>${sp.icon} ${sportName(x.sport)} · ${esc(nameOf(x.by))} · ${dayLong(x.date)}${x.note ? ` · ${esc(x.note)}` : ''}`;
+  const m = metrics(x);
+  $('#viewer-cap').innerHTML = `<span id="viewer-n"></span>${sp.icon} ${sportName(x.sport)} · ${esc(nameOf(x.by))} · ${dayLong(x.date)}${m ? ` · ${m}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}`;
   const strip = $('#viewer-strip');
   strip.dataset.n = paths.length;
   strip.innerHTML = paths.map(() => '<img alt="">').join('');
@@ -1036,6 +1141,7 @@ document.addEventListener('click', async (ev) => {
   if (act === 'lang') {
     setLang(getLang() === 'es' ? 'en' : 'es');
     renderShots();
+    renderDistRow();
     return render();
   }
   if (act === 'copy') {
@@ -1180,6 +1286,7 @@ $('#setup').addEventListener('submit', async (ev) => {
 
 applyStatic();
 renderShots();
+renderDistRow();
 tryRemembered().then((ok) => {
   if (!ok) {
     $('#gate').hidden = false;
