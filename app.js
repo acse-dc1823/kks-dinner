@@ -1,8 +1,8 @@
-import { compute, parseEuros } from './ledger.js?v=12';
-import * as S from './store.js?v=12';
-import * as K from './season.js?v=12';
-import * as P from './photos.js?v=12';
-import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=12';
+import { compute, parseEuros } from './ledger.js?v=13';
+import * as S from './store.js?v=13';
+import * as K from './season.js?v=13';
+import * as P from './photos.js?v=13';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=13';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
@@ -300,7 +300,10 @@ function renderChrome() {
       st.data.people.map((p) => `<option value="${p.id}" ${p.id === st.me ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const acc = $('#account-btn');
   acc.hidden = !user;
-  if (user) acc.textContent = st.user.name;
+  if (user) {
+    const n = pendingChecks().length;
+    acc.innerHTML = esc(st.user.name) + (n ? ` <span class="dot" aria-label="${t('chk.alert', { n })}">${n}</span>` : '');
+  }
   $('#tabs').hidden = !user;
   $('#group-note').hidden = user;
   for (const r of ROUTES) {
@@ -523,6 +526,13 @@ const isAdmin = () => Boolean(st.s2?.people.find((p) => p.id === st.user?.id)?.a
 const canDelete = (x) => Boolean(st.user) && (x.by === st.user.id || isAdmin());
 const lateDays = (x) => K.dayNum(K.localDate(new Date(x.at))) - K.dayNum(x.date);
 
+// Admins only: a photo taken on another day than the session's (see K.photoCheck).
+const pendingChecks = () => (isAdmin() && st.s2 ? st.s2.sessions.filter(K.photoPending) : []);
+function chkChip(x) {
+  if (!isAdmin() || !K.photoPending(x)) return '';
+  return ` · <span class="pill chk">${t('chk.chip', { d: dayShort(K.photoCheck(x).at.slice(0, 10)) })}</span>`;
+}
+
 const pencilIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.2 2.3a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3L5.6 12.9 2.5 13.5l.6-3.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const photoIcon = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.5" y="0.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor"/><rect x="0.5" y="3.5" width="8" height="8" rx="1.5" fill="currentColor"/></svg>';
 
@@ -549,7 +559,7 @@ function feedPost(x) {
     <header>
       <div class="post-who"><b>${esc(nameOf(x.by))}</b> <span>${sp.icon} ${sportName(x.sport)}</span>
         ${m ? `<div class="metrics">${m}</div>` : ''}
-        <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}</div></div>
+        <div class="sub">${dayLong(x.date)}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}${chkChip(x)}</div></div>
       ${canDelete(x) ? `<div class="post-acts">
         <button class="del" data-act="ses-edit" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${t('ses.edit')}</button>
         <button class="del ${sure ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${sure ? t('ses.deleteQ') : t('ses.delete')}</button>
@@ -572,7 +582,7 @@ function sessionItem(x, { who = true } = {}) {
   return `<li class="${x.by === st.me ? 'me' : ''}">
     ${pic}
     <div><div class="what">${sp.icon} ${sportName(x.sport)}${who ? ` · ${esc(nameOf(x.by))}` : ''}</div>
-      <div class="sub">${dayLong(x.date)}${m ? ` · <span class="metrics">${m}</span>` : ''}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></div>
+      <div class="sub">${dayLong(x.date)}${m ? ` · <span class="metrics">${m}</span>` : ''}${late >= 2 ? ` · ${t('ses.late', { n: late })}` : ''}${chkChip(x)}${x.note ? ` · ${esc(x.note)}` : ''}</div></div>
     ${mine ? `<button class="x" data-act="ses-edit" data-id="${x.id}" ${st.token ? '' : 'disabled'} aria-label="${t('ses.edit')}">${pencilIcon}</button>` : ''}
     ${mine ? `<button class="x ${st.confirm === x.id ? 'sure' : ''}" data-act="ses-del" data-id="${x.id}" ${st.token ? '' : 'disabled'} aria-label="${t('ses.delete')}">${st.confirm === x.id ? t('ses.deleteQ') : '×'}</button>` : ''}
   </li>`;
@@ -832,7 +842,8 @@ $('#log-form').addEventListener('submit', async (ev) => {
     logMsg(t('log.saving'));
     const by = st.user.id;
     const at = new Date().toISOString();
-    const entry = { id, by, sport, date, note, at, photo: true, ...(n > 1 ? { photos: n } : {}), ...(km ? { km } : {}), ...(min ? { min } : {}) };
+    const shots = pics.map((p) => p.taken || null); // when each photo was taken, for the admin's check
+    const entry = { id, by, sport, date, note, at, photo: true, ...(n > 1 ? { photos: n } : {}), ...(km ? { km } : {}), ...(min ? { min } : {}), shots };
     st.s2 = (await S.mutateJSON(st.gk, st.token, S.CONF.s2Path, (d) => d.sessions.push(entry))).data;
     ok = true;
   }, t('status.logged'));
@@ -1017,6 +1028,7 @@ function renderAccount() {
   const admin = isAdmin();
   $('#admin').hidden = !admin;
   if (!admin) return;
+  renderPhotoCheck();
   $('#admin-list').innerHTML = (st.s2?.people || [])
     .filter((p) => p.id !== st.user.id)
     .map((p) => {
@@ -1029,6 +1041,29 @@ function renderAccount() {
         <button class="btn small ghost ${sure ? 'sure' : ''}" data-act="reset" data-id="${p.id}" ${st.token ? '' : 'disabled'}>${sure ? t('adm.sure') : t('adm.new')}</button></li>`;
     })
     .join('');
+}
+
+// Admins only: sessions whose photo was taken on another day, newest first,
+// and how many sessions brought a photo date at all.
+function renderPhotoCheck() {
+  const list = pendingChecks().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  $('#chk-list').innerHTML = list.length
+    ? list
+        .map((x) => {
+          const f = K.photoCheck(x);
+          return `<li><div>
+          <div class="what">${esc(nameOf(x.by))} · ${K.sport(x.sport).icon} ${sportName(x.sport)}</div>
+          <div class="sub">${t('chk.session', { d: dayLong(x.date) })} · <b class="owe">${t('chk.photo', { d: dayLong(f.at.slice(0, 10)), h: f.at.slice(11, 16) })}</b> · ${t(`chk.${f.kind}`, { n: f.days })}</div>
+        </div>
+        <div class="acts">
+          <button class="btn small ghost" data-act="view" data-id="${x.id}" data-i="${f.i}">${t('chk.view')}</button>
+          <button class="btn small ghost" data-act="chk-ok" data-id="${x.id}" ${st.token ? '' : 'disabled'}>${t('chk.ok')}</button>
+        </div></li>`;
+        })
+        .join('')
+    : `<li class="empty">${t('chk.none')}</li>`;
+  const c = K.photoCoverage(st.s2.sessions);
+  $('#chk-cover').textContent = c.checked ? t('chk.cover', { d: c.dated, n: c.checked }) : t('chk.coverNone');
 }
 
 async function setPassword(person, pw) {
@@ -1363,6 +1398,14 @@ document.addEventListener('click', async (ev) => {
     const { id, week } = st.sheet || {};
     if (!canInjure(id, week) || !askConfirm(`inj:${id}:${week}`)) return;
     return saveS2((d) => (d.exempt = (d.exempt || []).filter((e) => !(e.by === id && e.week === week))), t('status.injRemoved'));
+  }
+  if (act === 'chk-ok') {
+    const id = b.dataset.id;
+    if (!isAdmin()) return;
+    return saveS2((d) => {
+      const s = d.sessions.find((y) => y.id === id);
+      if (s) s.shotsOk = st.user.id;
+    }, t('status.chkOk'));
   }
   if (act === 'ses-del') {
     const id = b.dataset.id;

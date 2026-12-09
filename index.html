@@ -211,6 +211,12 @@ table.weeks { border-collapse: separate; border-spacing: 3px; }
 .c.inj { background: var(--inj-bg); color: var(--inj); font-size: 14px; }
 .c.fut.inj { box-shadow: none; }
 .pill.inj { color: var(--inj); font-weight: 700; }
+/* photo-date check, admins only */
+.pill.chk { color: var(--owe); font-weight: 700; }
+.whoami .acc .dot { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 99px; background: var(--owe); color: var(--bg); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+#chk-list li .acts { display: flex; gap: 6px; flex: none; }
+#chk-list .owe { font-weight: 650; }
+#chk-cover { margin: 8px 0 18px; }
 /* injured weeks, in the week sheet */
 .inj-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--inj-bg); }
 .inj-box b { color: var(--inj); }
@@ -576,6 +582,10 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
     <p id="pw-msg" class="sub"></p>
   </form>
   <div id="admin" hidden>
+    <h3 data-i18n="chk.title"></h3>
+    <p class="sub" data-i18n="chk.lead"></p>
+    <ul id="chk-list" class="list"></ul>
+    <p id="chk-cover" class="sub"></p>
     <h3 data-i18n="acc.friends"></h3>
     <p class="sub" data-i18n="acc.friendsLead"></p>
     <ul id="admin-list" class="list"></ul>
@@ -584,6 +594,6 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <p><button class="btn ghost" data-act="logout" data-i18n="logout"></button></p>
 </div></dialog>
 
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

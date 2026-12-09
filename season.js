@@ -5,6 +5,7 @@
 // A season: { start, weeks, target, fine (cents), people: [{id, name}],
 //             sessions: [{ by, sport, date, km?, min? } | { by, sport, week }],
 //             exempt?: [{ by, week, note, at, setBy }] (injured weeks) }
+// Logged sessions also carry `shots` (when each photo was taken), see photoCheck.
 // A closed week with fewer than `target` sessions costs `fine`. Running,
 // cycling and swimming sessions can also carry a distance (km) and a time (min).
 
@@ -175,6 +176,37 @@ export function stats(season) {
       return { code, rows, n: sum('n'), km: sum('km'), min: sum('min'), paceKm: sum('paceKm'), paceMin: sum('paceMin') };
     });
   return { ranked, bySport, distance, total: people.reduce((a, p) => a + p.total, 0) };
+}
+
+// Photo dates, an admin-only check. Sessions logged since it exists carry
+// `shots`: when each photo was taken, as the camera wrote it in local time
+// ("2026-12-01T18:23:03+01:00"), or null for a photo without a date. A photo
+// from another day than the session's is worth a look:
+//   'before': an older photo, perhaps reused;
+//   'after':  taken later, e.g. a screenshot made the next day, or a session
+//             put on an earlier day to fill that week.
+// A photo up to 04:00 the next morning still counts as the same day. Once the
+// admin has looked, the session gets `shotsOk` (who looked) and drops off the list.
+export const NIGHT_GRACE_H = 4;
+export function photoCheck(x) {
+  if (!Array.isArray(x.shots) || !x.date) return null;
+  let flag = null;
+  for (const [i, at] of x.shots.entries()) {
+    if (typeof at !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d/.test(at)) continue;
+    const diff = dayNum(at.slice(0, 10)) - dayNum(x.date);
+    if (diff === 0 || (diff === 1 && Number(at.slice(11, 13)) < NIGHT_GRACE_H)) continue;
+    const kind = diff < 0 ? 'before' : 'after';
+    if (!flag || (kind === 'before' && flag.kind === 'after')) flag = { kind, at, i, days: Math.abs(diff) };
+  }
+  return flag;
+}
+export const photoPending = (x) => !x.shotsOk && Boolean(photoCheck(x));
+
+// Of the sessions logged since the check exists, how many brought a photo
+// date at all: if phones strip it, the check sees nothing.
+export function photoCoverage(sessions) {
+  const checked = sessions.filter((x) => Array.isArray(x.shots));
+  return { checked: checked.length, dated: checked.filter((x) => x.shots.some(Boolean)).length };
 }
 
 // Season 1 came from the spreadsheet: one cell of sport codes per person and week.

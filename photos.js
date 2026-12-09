@@ -1,9 +1,11 @@
 // Photos: shrunk in the browser, encrypted with the season key, stored as
 // opaque files on the `photos` branch. Re-encoding through a canvas also
-// drops the photo's metadata (GPS location included).
+// drops the photo's metadata (GPS location included); only the time it was
+// taken is read first (exif.js), for the admin's photo-date check.
 
-import * as S from './store.js?v=12';
-import { t } from './i18n.js?v=12';
+import * as S from './store.js?v=13';
+import { t } from './i18n.js?v=13';
+import { takenAt } from './exif.js?v=13';
 
 const FULL = 1440; // longest side, px
 const THUMB = 240; // square thumbnail, px
@@ -64,16 +66,24 @@ async function open(file) {
   }
 }
 
+// `taken` is when the photo was taken (from the original, before shrinking
+// drops it), or null. Only that date is kept; the uploaded copy has no metadata.
 export async function prepare(file, { thumb: withThumb = true } = {}) {
+  let taken = null;
+  try {
+    taken = takenAt(new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    /* unreadable here means no date; open() below reports a broken photo */
+  }
   const pic = await open(file);
   try {
     const { src, w: W, h: H } = pic;
     const k = Math.min(1, FULL / Math.max(W, H));
     const full = await encode(src, Math.round(W * k), Math.round(H * k), 0, 0, W, H, 0.8);
-    if (!withThumb) return { full };
+    if (!withThumb) return { full, taken };
     const side = Math.min(W, H);
     const thumb = await encode(src, THUMB, THUMB, (W - side) / 2, (H - side) / 2, side, side, 0.72);
-    return { full, thumb };
+    return { full, thumb, taken };
   } finally {
     pic.done();
   }
