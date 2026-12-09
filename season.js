@@ -3,7 +3,8 @@
 // weeks run Monday to Sunday, counted from season.start.
 //
 // A season: { start, weeks, target, fine (cents), people: [{id, name}],
-//             sessions: [{ by, sport, date, km?, min? } | { by, sport, week }] }
+//             sessions: [{ by, sport, date, km?, min? } | { by, sport, week }],
+//             exempt?: [{ by, week, note, at, setBy }] (injured weeks) }
 // A closed week with fewer than `target` sessions costs `fine`. Running,
 // cycling and swimming sessions can also carry a distance (km) and a time (min).
 
@@ -81,6 +82,10 @@ export function tally(season, today) {
     status: i < now ? 'past' : i === now ? 'current' : 'future',
   }));
 
+  // Injured weeks: { by, week, note, at, setBy }. Such a week never costs a fine.
+  const injured = {};
+  for (const e of season.exempt || []) if (e.week >= 0 && e.week < n) (injured[e.by] ??= {})[e.week] = e;
+
   const byPerson = Object.fromEntries(season.people.map((p) => [p.id, weeks.map(() => [])]));
   for (const s of season.sessions || []) {
     const w = s.week ?? weekOf(season, s.date);
@@ -91,13 +96,16 @@ export function tally(season, today) {
     const sessions = byPerson[p.id];
     for (const list of sessions) list.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.at || '').localeCompare(b.at || ''));
     const counts = sessions.map((list) => list.length);
-    const missedWeeks = weeks.filter((w) => w.status === 'past' && counts[w.i] < season.target).map((w) => w.i);
+    const inj = injured[p.id] || {};
+    const missedWeeks = weeks.filter((w) => w.status === 'past' && counts[w.i] < season.target && !inj[w.i]).map((w) => w.i);
     return {
       id: p.id,
       name: p.name,
       sessions,
       counts,
       total: counts.reduce((a, b) => a + b, 0),
+      injured: inj, // week index -> the injury entry
+      injuredWeeks: Object.keys(inj).map(Number).sort((a, b) => a - b),
       missedWeeks,
       missed: missedWeeks.length,
       fine: missedWeeks.length * season.fine,
@@ -114,6 +122,8 @@ export function tally(season, today) {
     pot: rows.reduce((s, r) => s + r.fine, 0),
     missed: rows.reduce((s, r) => s + r.missed, 0),
     doneThisWeek: current === null ? 0 : rows.filter((r) => r.counts[current] >= season.target).length,
+    // injured this week and not at 4 anyway: they don't need to make it
+    injuredThisWeek: current === null ? 0 : rows.filter((r) => r.injured[current] && r.counts[current] < season.target).length,
   };
 }
 

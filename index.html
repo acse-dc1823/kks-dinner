@@ -15,13 +15,14 @@
   --accent: #d6ff3d; --accent-ink: #1d1c19;
   --owe: #c8430e; --owe-bg: #fdeee5; --get: #1f7a48; --get-bg: #e4f4ea;
   --me: #fff7c7;
+  --inj: #2d62c8; --inj-bg: #e5edfc;
   --display: 'Archivo', system-ui, sans-serif;
   --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #11110f; --surface: #1a1916; --ink: #f0ece2; --muted: #a29b8c; --line: #2d2b26;
-    --owe: #ff8b5e; --owe-bg: #351c11; --get: #62d396; --get-bg: #12301f; --me: #2b2a14;
+    --owe: #ff8b5e; --owe-bg: #351c11; --get: #62d396; --get-bg: #12301f; --me: #2b2a14; --inj: #8db1ff; --inj-bg: #17233b;
   }
 }
 * { box-sizing: border-box; }
@@ -204,6 +205,17 @@ table.weeks { border-collapse: separate; border-spacing: 3px; }
 .c.now { background: var(--surface); }
 .c.cur { box-shadow: inset 0 0 0 2px var(--ink); }
 .c.fut { background: transparent; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+.c.inj { background: var(--inj-bg); color: var(--inj); font-size: 14px; }
+.c.fut.inj { box-shadow: none; }
+.pill.inj { color: var(--inj); font-weight: 700; }
+/* injured weeks, in the week sheet */
+.inj-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--inj-bg); }
+.inj-box b { color: var(--inj); }
+.inj-box .btn { flex: none; }
+.inj-form { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.inj-form input { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+.inj-form .sub, .inj-note { margin: 0; }
+.inj-note { margin-top: 12px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend .c { width: 14px; height: 14px; border-radius: 4px; display: inline-block; cursor: default; }
@@ -525,6 +537,7 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
 <dialog id="sheet"><div class="dlg">
   <div class="dlg-head"><div><h2 id="sheet-title"></h2><div class="sub" id="sheet-sub"></div></div><button class="x" data-act="close" data-i18n-aria="close">×</button></div>
   <ul id="sheet-list" class="list ses"></ul>
+  <div id="sheet-inj"></div>
 </div></dialog>
 
 <dialog id="edit"><form id="edit-form" class="dlg ses-form">
@@ -567,6 +580,6 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <p><button class="btn ghost" data-act="logout" data-i18n="logout"></button></p>
 </div></dialog>
 
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

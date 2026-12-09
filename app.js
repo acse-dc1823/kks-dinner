@@ -1,8 +1,8 @@
-import { compute, parseEuros } from './ledger.js?v=10';
-import * as S from './store.js?v=10';
-import * as K from './season.js?v=10';
-import * as P from './photos.js?v=10';
-import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=10';
+import { compute, parseEuros } from './ledger.js?v=11';
+import * as S from './store.js?v=11';
+import * as K from './season.js?v=11';
+import * as P from './photos.js?v=11';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=11';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
@@ -323,10 +323,12 @@ function gridHTML(s, tl, season) {
     .map((w) => `<th scope="col" class="${w.status === 'current' ? 'cur' : ''}">${w.i + 1}<small>${noon(w.start).getDate()}/${noon(w.start).getMonth() + 1}</small></th>`)
     .join('');
   const cell = (r, w) => {
-    if (w.status === 'future') return `<td><span class="c fut"></span></td>`;
+    if (w.status === 'future') return `<td><span class="c fut${r.injured[w.i] ? ' inj' : ''}">${r.injured[w.i] ? '🩹' : ''}</span></td>`;
     const n = r.counts[w.i];
-    const cls = n >= s.target ? 'ok' : w.status === 'past' ? 'miss' : 'now';
-    return `<td><button class="c ${cls}${w.status === 'current' ? ' cur' : ''}" data-act="sheet" data-season="${season}" data-id="${r.id}" data-week="${w.i}" aria-label="${esc(t('grid.cell', { name: r.name, w: w.i + 1, n }))}">${n}</button></td>`;
+    const inj = r.injured[w.i] && n < s.target; // an injured week only shows as such when it made a difference
+    const cls = n >= s.target ? 'ok' : inj ? 'inj' : w.status === 'past' ? 'miss' : 'now';
+    const label = t('grid.cell', { name: r.name, w: w.i + 1, n }) + (inj ? `, ${t('legend.inj')}` : '');
+    return `<td><button class="c ${cls}${w.status === 'current' ? ' cur' : ''}" data-act="sheet" data-season="${season}" data-id="${r.id}" data-week="${w.i}" aria-label="${esc(label)}">${inj ? '🩹' : n}</button></td>`;
   };
   const body = tl.rows
     .map((r) => `<tr class="${r.id === st.me ? 'me' : ''}"><th scope="row" class="name">${esc(r.name)}</th>${tl.weeks.map((w) => cell(r, w)).join('')}</tr>`)
@@ -334,7 +336,7 @@ function gridHTML(s, tl, season) {
   return `<div class="weeks-wrap"><table class="weeks"><thead><tr><th class="name">${t('grid.week')}</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
     <div class="legend"><span><i class="c ok"></i>${t('legend.ok', { n: s.target })}</span><span><i class="c miss"></i>${t('legend.miss', { n: s.target, fine: money(s.fine) })}</span>${
       tl.current !== null ? `<span><i class="c now cur"></i>${t('legend.now')}</span>` : ''
-    }</div>`;
+    }${tl.rows.some((r) => r.injuredWeeks.length) ? `<span>🩹 ${t('legend.inj')}</span>` : ''}</div>`;
 }
 
 // Replaces a grid, keeping the reader's horizontal scroll; the first time it is
@@ -355,7 +357,9 @@ function finesHTML(tl) {
   const rows = tl.rows
     .map(
       (r) => `<tr class="${r.id === st.me ? 'me' : ''}">
-        <td><div class="who">${esc(r.name)}</div>${r.missed ? `<div class="sub">${t('fines.weeks', { n: r.missed, list: r.missedWeeks.map((i) => i + 1).join(', ') })}</div>` : ''}</td>
+        <td><div class="who">${esc(r.name)}</div>${r.missed ? `<div class="sub">${t('fines.weeks', { n: r.missed, list: r.missedWeeks.map((i) => i + 1).join(', ') })}</div>` : ''}${
+          r.injuredWeeks.length ? `<div class="sub">${t('fines.inj', { n: r.injuredWeeks.length, list: r.injuredWeeks.map((i) => i + 1).join(', ') })}</div>` : ''
+        }</td>
         <td class="num">${r.total}</td>
         <td class="num">${r.missed}</td>
         <td class="num">${r.fine ? `<span class="amt owe">${money(r.fine)}</span>` : '<span class="pill ok">✓</span>'}</td>
@@ -395,7 +399,11 @@ function renderWeek() {
   $('#s2-stats').innerHTML =
     first +
     tile(t('tile.pot'), money(tl.pot), t('tile.missed', { n: tl.missed })) +
-    tile(t('tile.done'), tl.current === null ? '–' : `${tl.doneThisWeek}/${s.people.length}`, t('tile.sessionsPlus', { n: s.target }));
+    tile(
+      t('tile.done'),
+      tl.current === null ? '–' : `${tl.doneThisWeek}/${s.people.length - tl.injuredThisWeek}`,
+      t('tile.sessionsPlus', { n: s.target }) + (tl.injuredThisWeek ? ` · ${t('tile.injured', { n: tl.injuredThisWeek })}` : ''),
+    );
 
   // focus card
   const fw = Math.max(0, Math.min(last, st.focus ?? tl.current ?? (tl.over ? last : 0)));
@@ -418,9 +426,10 @@ function renderWeek() {
         (k > s.target ? `<em>+${k - s.target}</em>` : '');
       let note = '';
       if (k >= s.target) note = `<span class="pill ok">${t('week.done')}</span>`;
+      else if (r.injured[fw]) note = `<span class="pill inj">${t('inj.pill')}</span>`;
       else if (W.status === 'past') note = `<span class="amt owe">${money(s.fine)}</span>`;
       else if (W.status === 'current') note = `<span class="togo">${t('week.toGo', { n: s.target - k })}</span>`;
-      return `<li><button class="wk-row ${r.id === st.me ? 'me' : ''}" data-act="sheet" data-season="s2" data-id="${r.id}" data-week="${fw}" ${W.status === 'future' ? 'disabled' : ''}>
+      return `<li><button class="wk-row ${r.id === st.me ? 'me' : ''}" data-act="sheet" data-season="s2" data-id="${r.id}" data-week="${fw}" ${W.status === 'future' && !canInjure(r.id, fw) ? 'disabled' : ''}>
         <span class="who">${esc(r.name)}</span>
         <span class="pips" aria-label="${t('week.pips', { k, n: s.target })}">${pips}</span>
         <span class="icons">${ss.map((x) => K.sport(x.sport).icon).join('')}</span>
@@ -605,7 +614,8 @@ function renderLogView() {
   $('#mine-card').hidden = cur === null;
   if (cur !== null) {
     const mine = tl.rows.find((r) => r.id === st.user.id)?.sessions[cur] || [];
-    $('#mine-title').textContent = t('mine.title', { w: cur + 1, n: mine.length, t: s.target });
+    const hurt = tl.rows.find((r) => r.id === st.user.id)?.injured[cur];
+    $('#mine-title').textContent = t('mine.title', { w: cur + 1, n: mine.length, t: s.target }) + (hurt ? ` · ${t('inj.pill')}` : '');
     $('#mine').innerHTML = mine.length
       ? mine.map((x) => sessionItem(x, { who: false })).join('')
       : `<li class="empty">${t('mine.empty')}</li>`;
@@ -862,8 +872,10 @@ function renderSheet() {
   const list = r.sessions[week];
   const status =
     list.length >= s.target ? `<span class="pill ok">${t('sheet.done', { n: list.length })}</span>`
-      : W.status === 'past' ? `<span class="amt owe">${t('sheet.missed', { n: list.length, t: s.target, fine: money(s.fine) })}</span>`
-        : t('sheet.soFar', { n: list.length, t: s.target });
+      : r.injured[week] ? `<span class="pill inj">${t('sheet.injured')}</span>`
+        : W.status === 'past' ? `<span class="amt owe">${t('sheet.missed', { n: list.length, t: s.target, fine: money(s.fine) })}</span>`
+          : W.status === 'future' ? t('week.notStarted')
+            : t('sheet.soFar', { n: list.length, t: s.target });
   $('#sheet-title').textContent = t('sheet.title', { name: r.name, w: week + 1 });
   $('#sheet-sub').innerHTML = `${span(W.start, W.end)} · ${status}`;
   $('#sheet-list').innerHTML = list.length
@@ -871,7 +883,58 @@ function renderSheet() {
       ? list.map((x) => sessionItem(x, { who: false })).join('')
       : list.map((x) => `<li><span class="thumb icon">${K.sport(x.sport).icon}</span><div class="what">${sportName(x.sport)}</div></li>`).join('')
     : `<li class="empty">${t('sheet.empty')}</li>`;
+  // Leave the injury box alone while someone is typing the reason (the page
+  // refreshes every minute).
+  const box = $('#sheet-inj');
+  if (document.activeElement?.id !== 'inj-reason') box.innerHTML = season === 's2' ? injuryHTML(r, week) : '';
 }
+
+// ---------- injured weeks ----------
+// Anyone can mark themselves injured for this week or a later one. Closed
+// weeks, and other people, only the admin. Everyone sees it, with the reason.
+
+function canInjure(by, week) {
+  if (!st.user || !st.s2) return false;
+  return isAdmin() || (by === st.user.id && week >= K.weekOf(st.s2, K.localDate()));
+}
+
+function injuryHTML(r, week) {
+  const e = r.injured[week];
+  const can = canInjure(r.id, week);
+  const off = st.token ? '' : 'disabled';
+  if (e) {
+    const sure = st.confirm === `inj:${r.id}:${week}`;
+    const by = e.setBy && e.setBy !== r.id ? t('inj.by', { name: esc(nameOf(e.setBy)) }) : '';
+    return `<div class="inj-box">
+      <div><b>${t('inj.is')}</b>${e.note || by ? `<div class="sub">${[esc(e.note || ''), by].filter(Boolean).join(' · ')}</div>` : ''}</div>
+      ${can ? `<button class="btn small ghost ${sure ? 'sure' : ''}" data-act="inj-del" ${off}>${sure ? t('inj.removeQ') : t('inj.remove')}</button>` : ''}
+    </div>`;
+  }
+  if (!can) {
+    const admin = st.s2.people.find((p) => p.admin)?.name || 'admin';
+    return r.id === st.user?.id ? `<p class="sub inj-note">${t('inj.closed', { admin: esc(admin) })}</p>` : '';
+  }
+  return `<form id="inj-form" class="inj-form">
+    <input id="inj-reason" name="reason" maxlength="80" required autocomplete="off" placeholder="${esc(t('inj.reasonPh'))}" aria-label="${esc(t('inj.reasonPh'))}" ${off}>
+    <button class="btn small" type="submit" ${off}>${r.id === st.user.id ? t('inj.mark') : t('inj.markOther', { name: esc(r.name) })}</button>
+    <p class="sub">${t('inj.lead', { w: week + 1 })}</p>
+  </form>`;
+}
+
+document.addEventListener('submit', (ev) => {
+  if (ev.target.id !== 'inj-form') return;
+  ev.preventDefault();
+  const { season, id, week } = st.sheet || {};
+  if (st.busy || !st.token || season !== 's2' || !canInjure(id, week)) return;
+  const note = ev.target.reason.value.trim();
+  if (!note) return ev.target.reason.focus();
+  document.activeElement?.blur(); // so the box re-renders once saved
+  const setBy = st.user.id;
+  saveS2((d) => {
+    d.exempt ??= [];
+    if (!d.exempt.some((e) => e.by === id && e.week === week)) d.exempt.push({ by: id, week, note, at: new Date().toISOString(), setBy });
+  }, t('status.injSaved'));
+});
 
 // Full-size photos of one session, side by side in a strip you swipe (or step
 // through with the arrows), opened at the photo that was tapped.
@@ -1295,6 +1358,11 @@ document.addEventListener('click', async (ev) => {
       );
       if (!dup) d.payments.push({ id: S.uid(), from, to, amount, at: new Date().toISOString() });
     }, t('status.paymentRecorded'));
+  }
+  if (act === 'inj-del') {
+    const { id, week } = st.sheet || {};
+    if (!canInjure(id, week) || !askConfirm(`inj:${id}:${week}`)) return;
+    return saveS2((d) => (d.exempt = (d.exempt || []).filter((e) => !(e.by === id && e.week === week))), t('status.injRemoved'));
   }
   if (act === 'ses-del') {
     const id = b.dataset.id;
