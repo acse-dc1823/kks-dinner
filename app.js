@@ -1,8 +1,8 @@
-import { compute, parseEuros } from './ledger.js?v=11';
-import * as S from './store.js?v=11';
-import * as K from './season.js?v=11';
-import * as P from './photos.js?v=11';
-import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=11';
+import { compute, parseEuros } from './ledger.js?v=12';
+import * as S from './store.js?v=12';
+import * as K from './season.js?v=12';
+import * as P from './photos.js?v=12';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=12';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>

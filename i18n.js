@@ -100,7 +100,7 @@ const es = {
   'fines.inj': (v) => `🩹 ${plural(v.n, 'semana', 'semanas')} ${v.list}`,
   'tile.injured': (v) => `${v.n} ${plural(v.n, 'lesionado', 'lesionados')}`,
   'sheet.injured': '🩹 lesionado · sin multa',
-  'inj.pill': '🩹 lesionado',
+  'inj.pill': '🩹 lesión',
   'inj.is': '🩹 Lesionado',
   'inj.by': 'marcado por {name}',
   'inj.remove': 'Quitar',

@@ -176,8 +176,11 @@ nav.tabs a.minor[aria-current=page] { color: var(--bg); }
 .focus-head h2 { margin: 0; font-size: 20px; }
 .focus-head .range { font: 500 15px var(--body); color: var(--muted); }
 .x.nav { font-size: 24px; line-height: 1; border: 1px solid var(--line); }
-ul.weekrows { list-style: none; margin: 0; padding: 0; }
-.wk-row { display: grid; grid-template-columns: minmax(64px, 1.1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 11px 6px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+/* One set of columns for every row (subgrid), so the pips line up whatever
+   the status says ("faltan 2", "🩹 lesionado") or whether there is a "+1". */
+ul.weekrows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(64px, 1.1fr) auto minmax(0, 1fr) auto; column-gap: 10px; }
+ul.weekrows li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.wk-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(64px, 1.1fr) auto minmax(0, 1fr) auto; grid-template-columns: subgrid; align-items: center; gap: 10px; width: 100%; padding: 11px 6px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
 .wk-row.me { background: var(--me); border-radius: 10px; }
 .wk-row:disabled { cursor: default; }
 .wk-row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -361,7 +364,8 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
 .newpw code, #acc-login { background: var(--me); padding: 2px 6px; border-radius: 6px; font-size: 13px; user-select: all; }
 #admin-list li .btn { flex: none; }
 @media (max-width: 420px) {
-  .wk-row { grid-template-columns: minmax(58px, 1fr) auto minmax(0, .8fr) auto; gap: 8px; }
+  ul.weekrows { grid-template-columns: minmax(58px, 1fr) auto minmax(0, .8fr) auto; column-gap: 8px; }
+  .wk-row { grid-template-columns: minmax(58px, 1fr) auto minmax(0, .8fr) auto; grid-template-columns: subgrid; gap: 8px; }
   .chip > span { font-size: 11.5px; }
 }
 </style>
@@ -580,6 +584,6 @@ dialog::backdrop { background: rgb(20 18 12 / .55); }
   <p><button class="btn ghost" data-act="logout" data-i18n="logout"></button></p>
 </div></dialog>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
