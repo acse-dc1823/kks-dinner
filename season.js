@@ -20,6 +20,7 @@ export const SPORTS = [
   { code: 8, name: 'Mobility/yoga', icon: '🧘' },
   { code: 9, name: 'Other sport', icon: '🏅' },
   { code: 10, name: 'Climbing', icon: '🧗' }, // Season 2 onwards
+  { code: 11, name: 'Skiing', icon: '⛷️' }, // from Season 2 week 3
 ];
 export const sport = (code) => SPORTS.find((s) => s.code === Number(code)) || SPORTS.find((s) => s.code === 9);
 

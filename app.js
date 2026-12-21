@@ -1,8 +1,8 @@
-import { compute, parseEuros } from './ledger.js?v=13';
-import * as S from './store.js?v=13';
-import * as K from './season.js?v=13';
-import * as P from './photos.js?v=13';
-import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=13';
+import { compute, parseEuros } from './ledger.js?v=14';
+import * as S from './store.js?v=14';
+import * as K from './season.js?v=14';
+import * as P from './photos.js?v=14';
+import { t, locale, getLang, setLang, applyStatic } from './i18n.js?v=14';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
@@ -699,7 +699,7 @@ $('#log-form').date.addEventListener('input', renderLogHint);
 // Shared by the log form and the edit dialog. Texts carry data-i18n, so a
 // language switch updates them with the rest of the page.
 
-const PICKER = [1, 2, 3, 4, 5, 6, 10, 8, 9]; // Golf (7) is Season 1 only
+const PICKER = [1, 2, 3, 4, 5, 6, 10, 11, 8, 9]; // Golf (7) is Season 1 only
 const chipsHTML = () =>
   PICKER.map((c) => `<label class="chip"><input class="vh" type="radio" name="sport" value="${c}"><span><b>${K.sport(c).icon}</b><span data-i18n="sport.${c}"></span></span></label>`).join('');
 const distRowHTML = () => `

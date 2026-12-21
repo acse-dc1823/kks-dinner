@@ -339,6 +339,7 @@ const es = {
   'sport.8': 'Movilidad/yoga',
   'sport.9': 'Otro deporte',
   'sport.10': 'Escalada',
+  'sport.11': 'Esquí',
 };
 
 const en = {
@@ -667,6 +668,7 @@ const en = {
   'sport.8': 'Mobility/yoga',
   'sport.9': 'Other sport',
   'sport.10': 'Climbing',
+  'sport.11': 'Skiing',
 };
 
 const DICT = { es, en };

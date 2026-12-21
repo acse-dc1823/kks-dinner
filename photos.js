@@ -3,9 +3,9 @@
 // drops the photo's metadata (GPS location included); only the time it was
 // taken is read first (exif.js), for the admin's photo-date check.
 
-import * as S from './store.js?v=13';
-import { t } from './i18n.js?v=13';
-import { takenAt } from './exif.js?v=13';
+import * as S from './store.js?v=14';
+import { t } from './i18n.js?v=14';
+import { takenAt } from './exif.js?v=14';
 
 const FULL = 1440; // longest side, px
 const THUMB = 240; // square thumbnail, px
